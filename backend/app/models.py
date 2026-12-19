@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -75,6 +75,9 @@ class Article(Base):
         ForeignKey("articles.id"), index=True
     )
     cluster_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    score: Mapped[float | None] = mapped_column(Float)
+    importance: Mapped[int | None] = mapped_column(Integer)
+    importance_reason: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

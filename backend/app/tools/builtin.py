@@ -100,9 +100,11 @@ def memory_add(args: MemoryAddArgs) -> dict[str, int | str]:
     schema=EmptyArgs,
 )
 async def collect_news(_args: EmptyArgs) -> dict[str, object]:
-    from app.agents.news import collect
+    from app.agents.news import collect, score_and_summarize
 
-    return await collect()
+    result = await collect()
+    result["scoring"] = await score_and_summarize()
+    return result
 
 
 BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add, collect_news)

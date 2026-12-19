@@ -50,6 +50,9 @@ def init_db(target_engine: Engine | None = None) -> None:
         "body": "TEXT",
         "duplicate_of": "INTEGER REFERENCES articles(id)",
         "cluster_count": "INTEGER NOT NULL DEFAULT 1",
+        "score": "FLOAT",
+        "importance": "INTEGER",
+        "importance_reason": "TEXT",
         "fetched_at": "DATETIME",
     }
     with database_engine.begin() as connection:

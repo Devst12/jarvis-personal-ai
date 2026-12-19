@@ -14,3 +14,7 @@
 - Added `rapidfuzz` to `backend/requirements.txt` for token-set title similarity; old body cleanup retains each article title, URL, and summary.
 - Mocked tests cover URL normalization, duplicate clustering, cleanup retention, and the existing feed failure/ETag cases. Next: Phase 3 Step 3.3.
 - A subsequent live collection checked all 21 feeds with zero failures and reported 168 repeated articles skipped, confirming deduplication across runs.
+- Phase 3 Step 3.3 complete: ranks by cluster size, feed weight, configured keyword boosts, and recency; scores the top 10 per category in strict JSON batches using the fast model.
+- Summaries include a 1-5 importance and reason; provider or JSON failures retain a feed-summary fallback. Full article text is fetched with httpx and trafilatura only for importance 4-5.
+- Run `.venv\Scripts\python.exe scripts\collect_news.py` to collect, score, summarize, and fetch selected article text; no dependency was added in this step.
+- Mocked tests cover valid and invalid model responses plus high-importance page extraction. Live run scored 70 articles, used 20 fallbacks, and extracted 22 article bodies; provider errors remain a known gap.
