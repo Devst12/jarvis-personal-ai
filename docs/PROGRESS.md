@@ -1,8 +1,6 @@
 ﻿# JARVIS build progress
 
-- Step 1.1: Added project rules, Windows setup instructions, dependency list, environment template, package layout, and settings with data-directory creation.
-- Run setup from the README in PowerShell; run the settings test from `backend` with `pytest`.
-- Configuration requires `API_TOKEN`; optional integrations remain unset until their phases.
-- Step 1.2: Added SQLAlchemy models and a SQLite engine with WAL mode and foreign keys enabled.
-- The temporary database test confirms Task and TaskRun rows can be written and read.
-- Known gap: API, authentication, and logging are implemented in the next Phase 1 step.
+- Phase 1, Step 1.1 complete: project rules, Windows setup, configuration, and ignored local secrets are in place.
+- Phase 1, Step 1.2 complete: SQLite WAL database and all initial models are implemented and tested.
+- Phase 1, Step 1.3 complete: authenticated localhost API, health check, rotating logs, and PowerShell launcher are implemented.
+- Run `scripts\start.ps1` from PowerShell; the backend listens only on `127.0.0.1:8000`.

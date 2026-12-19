@@ -1,0 +1,71 @@
+﻿import secrets
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
+from sqlalchemy import text
+
+from app.config import settings
+from app.db import engine, init_db
+from app.logging_setup import configure_logging
+
+APP_VERSION = "0.1.0"
+_STARTED_AT = time.monotonic()
+
+
+async def require_api_token(
+    authorization: str | None = Header(default=None),
+) -> None:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Missing or invalid bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    supplied_token = authorization.removeprefix("Bearer ").strip()
+    if not supplied_token or not secrets.compare_digest(supplied_token, settings.api_token):
+        raise HTTPException(
+            status_code=401,
+            detail="Missing or invalid bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    configure_logging(settings.data_dir / "logs" / "jarvis.log", settings.log_level)
+    init_db()
+    yield
+
+
+app = FastAPI(title="JARVIS API", version=APP_VERSION, lifespan=lifespan)
+api_router = APIRouter(prefix="/api", dependencies=[Depends(require_api_token)])
+
+
+@app.get("/health")
+def health() -> dict[str, object]:
+    database_ok = False
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:
+        database_ok = False
+
+    return {
+        "status": "ok" if database_ok else "degraded",
+        "version": APP_VERSION,
+        "utc_time": datetime.now(timezone.utc).isoformat(),
+        "database_ok": database_ok,
+        "uptime_seconds": round(time.monotonic() - _STARTED_AT, 2),
+    }
+
+
+@api_router.get("/ping")
+def ping() -> dict[str, bool]:
+    return {"ok": True}
+
+
+app.include_router(api_router)
