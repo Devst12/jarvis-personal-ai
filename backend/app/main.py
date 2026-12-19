@@ -15,6 +15,7 @@ from app.brain.llm import LLMClient
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
+from app.notify.telegram import TelegramBot
 from app.tools.registry import create_default_registry
 
 APP_VERSION = "0.1.0"
@@ -45,7 +46,16 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     _app.state.llm_client = LLMClient()
     _app.state.tool_registry = create_default_registry()
-    yield
+    telegram_bot = TelegramBot(
+        settings.telegram_bot_token,
+        settings.telegram_allowed_chat_id,
+    )
+    _app.state.telegram_bot = telegram_bot
+    await telegram_bot.start()
+    try:
+        yield
+    finally:
+        await telegram_bot.stop()
 
 
 app = FastAPI(title="JARVIS API", version=APP_VERSION, lifespan=lifespan)

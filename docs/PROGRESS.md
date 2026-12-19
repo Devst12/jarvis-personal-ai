@@ -22,3 +22,7 @@
 - Added authenticated collection, news search, and briefing run/list/detail endpoints; registered the read-only `get_briefing` tool.
 - Run collection with `.venv\Scripts\python.exe scripts\collect_news.py`; build a briefing with `POST /api/briefings/run` or read the latest with `get_briefing`.
 - Mocked API tests pass. The live briefing saved 356 article stats and a 3,456-character Telegram version for 2026-12-19; full suite: 31 passed.
+- Phase 4 Step 4.1 implemented: added the `python-telegram-bot` long-polling service, `/start`, `/help`, `/status`, 4,000-character message splitting, and chat-id owner filtering.
+- The bot starts and stops inside the FastAPI lifespan; an empty Telegram token leaves the API available. Added `python-telegram-bot>=22,<23` for the guide-required Telegram client.
+- Run `scripts\start.ps1`; when configured, send `/start` to the bot, set its returned chat id as `TELEGRAM_ALLOWED_CHAT_ID`, restart, then use `/status`.
+- All 38 backend tests pass, including mocked disabled startup, owner filtering, chat-id enrollment, polling handler setup, and message splitting. Live `/status` and second-account checks await Telegram credentials.
