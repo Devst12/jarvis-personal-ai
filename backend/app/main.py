@@ -46,9 +46,27 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     _app.state.llm_client = LLMClient()
     _app.state.tool_registry = create_default_registry()
+
+    async def telegram_chat_handler(
+        message: str, conversation_id: int
+    ) -> dict[str, object]:
+        from app.api.chat import ChatRequest, chat as chat_endpoint
+
+        return await chat_endpoint(
+            ChatRequest(
+                conversation_id=conversation_id,
+                message=message,
+                source="telegram",
+            ),
+            llm_client=_app.state.llm_client,
+            registry=_app.state.tool_registry,
+        )
+
     telegram_bot = TelegramBot(
         settings.telegram_bot_token,
         settings.telegram_allowed_chat_id,
+        chat_handler=telegram_chat_handler,
+        tool_registry=_app.state.tool_registry,
     )
     _app.state.telegram_bot = telegram_bot
     await telegram_bot.start()

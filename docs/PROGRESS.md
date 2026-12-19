@@ -26,3 +26,7 @@
 - The bot starts and stops inside the FastAPI lifespan; an empty Telegram token leaves the API available. Added `python-telegram-bot>=22,<23` for the guide-required Telegram client.
 - Run `scripts\start.ps1`; when configured, send `/start` to the bot, set its returned chat id as `TELEGRAM_ALLOWED_CHAT_ID`, restart, then use `/status`.
 - All 38 backend tests pass, including mocked disabled startup, owner filtering, chat-id enrollment, polling handler setup, and message splitting. Live `/status` and second-account checks await Telegram credentials.
+- Phase 4 Step 4.2 complete: non-command Telegram messages use the existing `/api/chat` pipeline with source `telegram`, typing status, and a conversation id persisted per local day.
+- Added `/brief`, `/news <category>`, `/remember`, `/search_memory`, `/tasks` placeholder, and `/new`; replies escape MarkdownV2 and fall back to plain text if Telegram rejects formatting.
+- Run with `scripts\start.ps1`; all commands remain owner-gated by the Step 4.1 chat filter. No dependency was added in this step.
+- Mocked tests cover daily conversation persistence, new conversations, memory commands, briefing/news/tasks commands, and chat handoff; all 42 backend tests pass. Live use awaits Telegram credentials.

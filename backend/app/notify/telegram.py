@@ -1,26 +1,30 @@
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
 from telegram import Bot, Message, Update
+from telegram.constants import ParseMode
+from telegram.error import TelegramError
+from telegram.helpers import escape_markdown
 from telegram.ext import (
     Application,
     ApplicationHandlerStop,
     CommandHandler,
     ContextTypes,
+    MessageHandler,
     TypeHandler,
+    filters,
 )
 
 from app.config import settings
 from app.db import SessionLocal, engine
-from app.models import Task
+from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 _PROCESS_STARTED_AT = time.monotonic()
 MESSAGE_LIMIT = 4000
+TelegramChatHandler = Callable[[str, int], Awaitable[dict[str, Any]]]
 
 
 def split_message(text: str, limit: int = MESSAGE_LIMIT) -> list[str]:
@@ -66,6 +70,8 @@ class TelegramBot:
         self,
         token: str | None,
         allowed_chat_id: str | None,
+        chat_handler: TelegramChatHandler | None = None,
+        tool_registry: ToolRegistry | None = None,
     ) -> None:
         self._token = token.strip() if token else ""
         self._allowed_chat_id = allowed_chat_id.strip() if allowed_chat_id else ""
@@ -74,6 +80,8 @@ class TelegramBot:
         self._application_started = False
         self._polling_started = False
         self._first_start_claimed = False
+        self._chat_handler = chat_handler
+        self._tool_registry = tool_registry
 
     async def start(self) -> bool:
         if not self._token:
@@ -138,6 +146,25 @@ class TelegramBot:
         application.add_handler(CommandHandler("start", self._start_command))
         application.add_handler(CommandHandler("help", self._help_command))
         application.add_handler(CommandHandler("status", self._status_command))
+        from app.notify.telegram_commands import TelegramCommands
+
+        commands = TelegramCommands(
+            self._send_safe_reply,
+            self._send_plain_reply,
+            self._chat_handler,
+            self._tool_registry,
+        )
+        application.add_handler(CommandHandler("brief", commands.brief_command))
+        application.add_handler(CommandHandler("news", commands.news_command))
+        application.add_handler(CommandHandler("remember", commands.remember_command))
+        application.add_handler(
+            CommandHandler("search_memory", commands.search_memory_command)
+        )
+        application.add_handler(CommandHandler("tasks", commands.tasks_command))
+        application.add_handler(CommandHandler("new", commands.new_command))
+        application.add_handler(
+            MessageHandler(filters.TEXT & ~filters.COMMAND, commands.text_message)
+        )
         return application
 
     async def _gatekeep_update(
@@ -200,50 +227,30 @@ class TelegramBot:
             "Commands:\n/start — start JARVIS\n/help — show commands\n/status — check service status",
         )
 
+    async def _send_safe_reply(self, bot: Bot, chat_id: int, text: str) -> None:
+        for chunk in split_message(text, limit=1900):
+            try:
+                await bot.send_message(
+                    chat_id=chat_id,
+                    text=escape_markdown(chunk, version=2),
+                    parse_mode=ParseMode.MARKDOWN_V2,
+                )
+            except TelegramError:
+                await bot.send_message(chat_id=chat_id, text=chunk)
+
+    async def _send_plain_reply(self, bot: Bot, chat_id: int, text: str) -> None:
+        await send_message(bot, chat_id, text)
+
     async def _status_command(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
         chat = update.effective_chat
         if chat is None:
             return
-        await send_message(context.bot, chat.id, self._status_text())
+        from app.notify.telegram_status import status_text
 
-    def _status_text(self) -> str:
-        database_ok = False
-        try:
-            with engine.connect() as connection:
-                connection.exec_driver_sql("SELECT 1")
-            database_ok = True
-        except Exception:
-            database_ok = False
+        await send_message(context.bot, chat.id, status_text(_PROCESS_STARTED_AT))
 
-        llm_ready = bool(settings.llm_base_url and settings.llm_api_key)
-        try:
-            with SessionLocal() as session:
-                tasks: Sequence[Task] = session.scalars(
-                    select(Task)
-                    .where(Task.enabled.is_(True), Task.next_run_at.is_not(None))
-                    .order_by(Task.next_run_at.asc())
-                    .limit(5)
-                ).all()
-        except SQLAlchemyError:
-            tasks = []
-        next_jobs = [
-            f"{task.name}: {task.next_run_at.isoformat()}"
-            for task in tasks
-            if task.next_run_at is not None
-        ]
-        next_jobs_text = "\n".join(next_jobs) if next_jobs else "None scheduled"
-        uptime_seconds = max(0, int(time.monotonic() - _PROCESS_STARTED_AT))
-        hours, remainder = divmod(uptime_seconds, 3600)
-        minutes, seconds = divmod(remainder, 60)
-        return (
-            "JARVIS status\n"
-            f"Uptime: {hours}h {minutes}m {seconds}s\n"
-            f"Database: {'ok' if database_ok else 'unavailable'}\n"
-            f"LLM: {'configured' if llm_ready else 'not configured'}\n"
-            f"Next scheduled jobs:\n{next_jobs_text}"
-        )
 
 
 __all__ = ["TelegramBot", "send_message", "split_message"]

@@ -8,7 +8,7 @@ from telegram.ext import ApplicationHandlerStop
 
 from app.config import settings
 from app.db import create_database_engine, init_db
-from app.notify import telegram as telegram_module
+from app.notify import telegram_status
 from app.notify.telegram import TelegramBot, send_message, split_message
 
 
@@ -88,12 +88,12 @@ def test_status_includes_uptime_database_llm_and_next_jobs(
     engine = create_database_engine(tmp_path / "telegram-status-test.db")
     init_db(engine)
     factory = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
-    monkeypatch.setattr(telegram_module, "engine", engine)
-    monkeypatch.setattr(telegram_module, "SessionLocal", factory)
+    monkeypatch.setattr(telegram_status, "engine", engine)
+    monkeypatch.setattr(telegram_status, "SessionLocal", factory)
     monkeypatch.setattr(settings, "llm_base_url", None)
     monkeypatch.setattr(settings, "llm_api_key", None)
     try:
-        status_text = TelegramBot(token=None, allowed_chat_id="123")._status_text()
+        status_text = telegram_status.status_text(0)
     finally:
         engine.dispose()
 
