@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -140,3 +141,31 @@ def test_default_tools_include_clock_and_persist_notes(
         assert note is not None
         assert note.title == "Test note"
         assert note.content == "A saved note."
+
+
+def test_level_four_tool_notifies_and_expires_after_24_hours(
+    test_database: sessionmaker[Session],
+) -> None:
+    calls: list[str] = []
+    notifications: list[tuple[int, str, dict[str, Any]]] = []
+
+    async def notify(approval_id: int, name: str, args: dict[str, Any]) -> None:
+        notifications.append((approval_id, name, args))
+
+    registry = ToolRegistry([make_sensitive_tool(calls)], approval_notifier=notify)
+    pending = asyncio.run(registry.run_tool("sample_sensitive", {}, actor="test_user"))
+    approval_id = pending["data"]["approval_id"]
+
+    assert notifications == [(approval_id, "sample_sensitive", {})]
+    with test_database() as session:
+        approval = session.get(PendingApproval, approval_id)
+        assert approval is not None and approval.expires_at is not None
+        assert approval.expires_at.replace(tzinfo=timezone.utc) >= datetime.now(timezone.utc) + timedelta(hours=23, minutes=59)
+
+    expired_count = registry_module.expire_pending_approvals(
+        now=datetime.now(timezone.utc) + timedelta(hours=25)
+    )
+    assert expired_count == 1
+    result = asyncio.run(registry.approve(approval_id, actor="test_user"))
+    assert result["status"] == "already_reviewed"
+    assert calls == []

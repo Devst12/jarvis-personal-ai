@@ -30,3 +30,8 @@
 - Added `/brief`, `/news <category>`, `/remember`, `/search_memory`, `/tasks` placeholder, and `/new`; replies escape MarkdownV2 and fall back to plain text if Telegram rejects formatting.
 - Run with `scripts\start.ps1`; all commands remain owner-gated by the Step 4.1 chat filter. No dependency was added in this step.
 - Mocked tests cover daily conversation persistence, new conversations, memory commands, briefing/news/tasks commands, and chat handoff; all 42 backend tests pass. Live use awaits Telegram credentials.
+
+- Phase 4 Step 4.3 complete: added persisted low/normal/high notifications, quiet-hour queuing (23:00?06:00 Asia/Kathmandu by default), and urgent sound-enabled delivery.
+- Level 4 tool requests now send owner-gated Telegram Approve/Reject buttons; requests expire after 24 hours and stale approval actions are rejected.
+- Configure `QUIET_HOURS_START` and `QUIET_HOURS_END` in `.env`; notification delivery uses the configured Telegram owner chat.
+- Mocked tests cover quiet-hour policy, priority delivery, approval callbacks, notification persistence, notifier wiring, and expiry; all 50 backend tests pass. Live Telegram verification remains deferred until bot credentials are configured.

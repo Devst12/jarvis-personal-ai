@@ -69,6 +69,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         tool_registry=_app.state.tool_registry,
     )
     _app.state.telegram_bot = telegram_bot
+    _app.state.tool_registry.set_approval_notifier(
+        telegram_bot.send_approval_request
+    )
     await telegram_bot.start()
     try:
         yield

@@ -1,9 +1,9 @@
 import inspect
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 
 from pydantic import BaseModel, ValidationError
@@ -17,6 +17,7 @@ from app.permissions import permission_allows_automatic_run
 
 logger = logging.getLogger(__name__)
 ToolFunction = Callable[..., Any]
+ApprovalNotifier = Callable[[int, str, dict[str, Any]], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -60,10 +61,20 @@ def _redact(value: Any) -> Any:
 
 
 class ToolRegistry:
-    def __init__(self, functions: Sequence[ToolFunction] = ()) -> None:
+    def __init__(
+        self,
+        functions: Sequence[ToolFunction] = (),
+        approval_notifier: ApprovalNotifier | None = None,
+    ) -> None:
         self._definitions: dict[str, ToolDefinition] = {}
+        self._approval_notifier = approval_notifier
         for function in functions:
             self.register_function(function)
+
+    def set_approval_notifier(
+        self, notifier: ApprovalNotifier | None
+    ) -> None:
+        self._approval_notifier = notifier
 
     def register_function(self, function: ToolFunction) -> None:
         definition = getattr(function, "__jarvis_tool_definition__", None)
@@ -111,6 +122,15 @@ class ToolRegistry:
         )
         if definition.level == 4:
             approval_id = self._create_approval(definition, validated_args, actor)
+            if self._approval_notifier is not None:
+                try:
+                    await self._approval_notifier(
+                        approval_id, definition.name, validated_args
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Approval notification failed (%s).", type(exc).__name__
+                    )
             self._write_log(
                 name, definition.level, validated_args, "needs_approval", started_at
             )
@@ -127,6 +147,7 @@ class ToolRegistry:
         return await self._execute(definition, validated_args, started_at)
 
     async def approve(self, approval_id: int, actor: str) -> dict[str, Any]:
+        expire_pending_approvals()
         with SessionLocal() as session:
             claimed = session.execute(
                 update(PendingApproval)
@@ -163,6 +184,7 @@ class ToolRegistry:
         return result
 
     def reject(self, approval_id: int, actor: str) -> dict[str, Any]:
+        expire_pending_approvals()
         with SessionLocal() as session:
             rejected = session.execute(
                 update(PendingApproval)
@@ -206,6 +228,7 @@ class ToolRegistry:
                 args_json=args,
                 requested_by=actor,
                 status="pending",
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
             )
             session.add(approval)
             session.commit()
@@ -249,6 +272,22 @@ class ToolRegistry:
             )
         except SQLAlchemyError as exc:
             logger.warning("Unable to save tool log (%s)", type(exc).__name__)
+
+
+def expire_pending_approvals(now: datetime | None = None) -> int:
+    current_time = now or datetime.now(timezone.utc)
+    with SessionLocal() as session:
+        expired = session.execute(
+            update(PendingApproval)
+            .where(
+                PendingApproval.status == "pending",
+                PendingApproval.expires_at.is_not(None),
+                PendingApproval.expires_at <= current_time,
+            )
+            .values(status="expired")
+        )
+        session.commit()
+        return int(expired.rowcount or 0)
 
 
 def create_default_registry() -> ToolRegistry:

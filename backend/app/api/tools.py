@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import PendingApproval
-from app.tools.registry import ToolRegistry
+from app.tools.registry import ToolRegistry, expire_pending_approvals
 
 router = APIRouter()
 
@@ -25,8 +25,9 @@ def list_tools(
 
 @router.get("/approvals")
 def list_approvals(
-    status: Literal["pending", "approved", "rejected", "completed", "failed"] | None = None,
+    status: Literal["pending", "approved", "rejected", "completed", "failed", "expired"] | None = None,
 ) -> list[dict[str, object]]:
+    expire_pending_approvals()
     statement = select(PendingApproval).order_by(PendingApproval.id.desc()).limit(100)
     if status is not None:
         statement = statement.where(PendingApproval.status == status)
@@ -40,6 +41,7 @@ def list_approvals(
                 "requested_by": item.requested_by,
                 "status": item.status,
                 "created_at": item.created_at,
+                "expires_at": item.expires_at,
                 "reviewed_by": item.reviewed_by,
                 "reviewed_at": item.reviewed_at,
             }

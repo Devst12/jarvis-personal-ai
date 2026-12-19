@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_token: str = Field(min_length=1)
     timezone: str = "Asia/Kathmandu"
+    quiet_hours_start: str = "23:00"
+    quiet_hours_end: str = "06:00"
     llm_base_url: str | None = None
     llm_api_key: str | None = None
     llm_model_fast: str | None = None

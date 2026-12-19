@@ -10,6 +10,7 @@ from telegram.helpers import escape_markdown
 from telegram.ext import (
     Application,
     ApplicationHandlerStop,
+    CallbackQueryHandler,
     CommandHandler,
     ContextTypes,
     MessageHandler,
@@ -20,6 +21,7 @@ from telegram.ext import (
 from app.config import settings
 from app.db import SessionLocal, engine
 from app.tools.registry import ToolRegistry
+from app.notify.events import notify
 
 logger = logging.getLogger(__name__)
 _PROCESS_STARTED_AT = time.monotonic()
@@ -82,6 +84,13 @@ class TelegramBot:
         self._first_start_claimed = False
         self._chat_handler = chat_handler
         self._tool_registry = tool_registry
+        from app.notify.telegram_notifications import TelegramNotifications
+
+        self._notifications = TelegramNotifications(
+            self._get_bot,
+            self._allowed_chat_id,
+            self._tool_registry,
+        )
 
     async def start(self) -> bool:
         if not self._token:
@@ -100,6 +109,7 @@ class TelegramBot:
             await application.updater.start_polling(drop_pending_updates=True)
             self._polling_started = True
             logger.info("Telegram long polling started.")
+            await self._notifications.resume_pending()
             return True
         except Exception as exc:
             logger.warning("Telegram bot failed to start (%s).", type(exc).__name__)
@@ -125,6 +135,19 @@ class TelegramBot:
             await application.shutdown()
             self._initialized = False
         self._application = None
+
+    def _get_bot(self) -> Bot | None:
+        return self._application.bot if self._application is not None else None
+
+    async def dispatch_notification(self, notification_id: int) -> str:
+        return await self._notifications.dispatch_notification(notification_id)
+
+    async def send_approval_request(
+        self, approval_id: int, tool_name: str, arguments: dict[str, Any]
+    ) -> None:
+        await self._notifications.send_approval_request(
+            approval_id, tool_name, arguments
+        )
 
     def _build_application(self) -> Application[Any, Any, Any, Any, Any, Any]:
         application = (
@@ -162,6 +185,9 @@ class TelegramBot:
         )
         application.add_handler(CommandHandler("tasks", commands.tasks_command))
         application.add_handler(CommandHandler("new", commands.new_command))
+        application.add_handler(
+            CallbackQueryHandler(self._notifications.approval_callback)
+        )
         application.add_handler(
             MessageHandler(filters.TEXT & ~filters.COMMAND, commands.text_message)
         )
@@ -253,4 +279,4 @@ class TelegramBot:
 
 
 
-__all__ = ["TelegramBot", "send_message", "split_message"]
+__all__ = ["TelegramBot", "send_message", "split_message", "notify"]

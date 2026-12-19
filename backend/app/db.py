@@ -69,6 +69,21 @@ def init_db(target_engine: Engine | None = None) -> None:
             "UPDATE articles SET fetched_at = created_at WHERE fetched_at IS NULL"
         )
 
+    approval_columns = {
+        column["name"]
+        for column in inspect(database_engine).get_columns("pending_approvals")
+    }
+    if "expires_at" not in approval_columns:
+        with database_engine.begin() as connection:
+            connection.exec_driver_sql(
+                "ALTER TABLE pending_approvals ADD COLUMN expires_at DATETIME"
+            )
+            connection.exec_driver_sql(
+                "UPDATE pending_approvals "
+                "SET expires_at = datetime(created_at, '+24 hours') "
+                "WHERE expires_at IS NULL"
+            )
+
     from app.memory.store import ensure_fts
 
     ensure_fts(database_engine)
