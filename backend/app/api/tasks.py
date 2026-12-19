@@ -25,6 +25,7 @@ class TaskCreate(BaseModel):
     kind: TaskKind
     schedule: str = Field(min_length=1, max_length=200)
     enabled: bool = True
+    catch_up: bool = True
     params: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("schedule")
@@ -44,6 +45,7 @@ class TaskPatch(BaseModel):
     kind: TaskKind | None = None
     schedule: str | None = Field(default=None, min_length=1, max_length=200)
     enabled: bool | None = None
+    catch_up: bool | None = None
     params: dict[str, Any] | None = None
 
     @field_validator("schedule")
@@ -69,6 +71,7 @@ def _task_dict(task: Task) -> dict[str, object]:
         "kind": task.kind,
         "schedule": task.schedule,
         "enabled": task.enabled,
+        "catch_up": task.catch_up,
         "params": task.params,
         "next_run_at": task.next_run_at,
     }
@@ -108,8 +111,11 @@ async def create_task(
     payload: TaskCreate,
     scheduler: SchedulerEngine = Depends(get_scheduler),
 ) -> dict[str, object]:
+    values = payload.model_dump()
+    if payload.kind == "cleanup" and "catch_up" not in payload.model_fields_set:
+        values["catch_up"] = False
     with SessionLocal() as session:
-        task = Task(**payload.model_dump())
+        task = Task(**values)
         session.add(task)
         session.commit()
         session.refresh(task)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api import tasks as tasks_api
 from app.notify import events as notify_events
+from app.scheduler import recovery as recovery_module
 from app.db import create_database_engine, init_db
 from app.scheduler import engine as scheduler_module
 from app.scheduler import tasks as task_runner
@@ -32,12 +35,13 @@ def scheduler_client(
     monkeypatch.setattr(tasks_api, "SessionLocal", factory)
     monkeypatch.setattr(task_runner, "SessionLocal", factory)
     monkeypatch.setattr(notify_events, "SessionLocal", factory)
+    monkeypatch.setattr(recovery_module, "SessionLocal", factory)
 
     scheduler = SchedulerEngine()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        scheduler.start()
+        await scheduler.start()
         try:
             yield
         finally:
@@ -123,8 +127,9 @@ def test_task_crud_reschedules_and_run_history_is_persisted(
     with factory() as session:
         from app.models import Notification
 
-        notification = session.query(Notification).one()
-        assert notification.event_type == "task_failure"
+        notification = session.query(Notification).filter_by(
+            event_type="task_failure"
+        ).one()
         assert notification.priority == "high"
 
     with factory() as session:
@@ -134,3 +139,99 @@ def test_task_crud_reschedules_and_run_history_is_persisted(
 
     deleted = client.delete(f"/api/tasks/{task_id}")
     assert deleted.status_code == 204
+
+
+@pytest.fixture
+def recovery_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[sessionmaker[Session]]:
+    database_engine = create_database_engine(tmp_path / "recovery-test.db")
+    init_db(database_engine)
+    factory = sessionmaker(bind=database_engine, class_=Session, expire_on_commit=False)
+    monkeypatch.setattr(recovery_module, "SessionLocal", factory)
+    monkeypatch.setattr(task_runner, "SessionLocal", factory)
+    yield factory
+    database_engine.dispose()
+
+
+def test_startup_recovers_once_and_marks_crashed_runs_interrupted(
+    recovery_database: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import Task, TaskRun
+
+    now = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+    overdue = now - timedelta(hours=10)
+    with recovery_database() as session:
+        news = Task(
+            name="Collect news",
+            kind="collect_news",
+            schedule="interval: hours=3",
+            enabled=True,
+            catch_up=True,
+            params={},
+            next_run_at=overdue,
+        )
+        disabled_catchup = Task(
+            name="Cleanup",
+            kind="cleanup",
+            schedule="interval: hours=1",
+            enabled=True,
+            catch_up=False,
+            params={},
+            next_run_at=overdue,
+        )
+        session.add_all([news, disabled_catchup])
+        session.flush()
+        news_id = news.id
+        cleanup_id = disabled_catchup.id
+        session.add_all(
+            [
+                TaskRun(
+                    task_id=news_id,
+                    status="success",
+                    started_at=now - timedelta(hours=13),
+                    finished_at=now - timedelta(hours=13),
+                    result_summary="Last good run",
+                ),
+                TaskRun(
+                    task_id=cleanup_id,
+                    status="running",
+                    started_at=now - timedelta(hours=2),
+                ),
+            ]
+        )
+        session.commit()
+
+    calls: list[str] = []
+
+    async def mock_runner(kind: str, _params: dict[str, Any]) -> str:
+        calls.append(kind)
+        return "Recovered once."
+
+    monkeypatch.setattr(task_runner, "_run_kind", mock_runner)
+    report = asyncio.run(recovery_module.recover_startup(now))
+
+    assert report["interrupted"] == 1
+    assert report["recovered_count"] == 1
+    assert calls == ["collect_news"]
+    with recovery_database() as session:
+        runs = session.query(TaskRun).order_by(TaskRun.id.asc()).all()
+        assert [run.status for run in runs] == ["success", "interrupted", "success"]
+        interrupted = runs[1]
+        assert interrupted.error == "Task run was interrupted when JARVIS stopped."
+
+
+def test_expected_previous_fire_uses_saved_schedule_due_time() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+    due = now - timedelta(hours=10)
+    assert recovery_module.expected_previous_fire(
+        "interval: hours=3", due, now
+    ) == due
+    assert recovery_module.expected_previous_fire(
+        "cron: 0 7 * * *", now + timedelta(hours=1), now
+    ) is None

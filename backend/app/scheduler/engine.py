@@ -39,7 +39,7 @@ class SchedulerEngine:
     def running(self) -> bool:
         return self._scheduler.running
 
-    def start(self) -> None:
+    async def start(self) -> None:
         if self._scheduler.running:
             return
         self._seed_defaults()
@@ -50,10 +50,17 @@ class SchedulerEngine:
         for job in self._scheduler.get_jobs():
             if job.id.startswith(JOB_PREFIX) and job.id not in valid_ids:
                 self._scheduler.remove_job(job.id)
+        from app.scheduler.recovery import recover_startup
+
+        recovery = await recover_startup()
         for task in tasks:
-            self._schedule(task)
+            self._schedule(task, preserve_future=True)
         self._scheduler.resume()
         logger.info("scheduler started with %d enabled task(s)", len(valid_ids))
+        await self._send_startup_report(recovery)
+        for result in recovery["recovered"]:
+            if result.get("status") == "failed":
+                await self._notify_failure(result)
 
     def shutdown(self) -> None:
         if self._scheduler.running:
@@ -81,18 +88,31 @@ class SchedulerEngine:
             await self._notify_failure(result)
         return result
 
-    def _schedule(self, task: Task) -> None:
+    def _schedule(self, task: Task, preserve_future: bool = False) -> None:
         if not task.schedule or not task.enabled:
             self._remove_job(task.id)
             task.next_run_at = None
+            return
+        job_id = f"{JOB_PREFIX}{task.id}"
+        existing = self._scheduler.get_job(job_id)
+        current_time = datetime.now(ZoneInfo(settings.timezone))
+        if (
+            preserve_future
+            and existing is not None
+            and list(existing.args) == [task.id, task.schedule]
+            and existing.next_run_time is not None
+            and existing.next_run_time > current_time
+        ):
+            task.next_run_at = existing.next_run_time.astimezone(timezone.utc)
+            self._save_next_run(task.id, task.next_run_at)
             return
         try:
             trigger = parse_schedule(task.schedule, ZoneInfo(settings.timezone))
             job = self._scheduler.add_job(
                 run_task,
                 trigger=trigger,
-                args=[task.id],
-                id=f"{JOB_PREFIX}{task.id}",
+                args=[task.id, task.schedule],
+                id=job_id,
                 name=task.name,
                 replace_existing=True,
             )
@@ -105,11 +125,31 @@ class SchedulerEngine:
             if job.next_run_time is not None
             else None
         )
+        self._save_next_run(task.id, task.next_run_at)
+
+    @staticmethod
+    def _save_next_run(task_id: int, next_run_at: datetime | None) -> None:
         with SessionLocal() as session:
-            stored = session.get(Task, task.id)
+            stored = session.get(Task, task_id)
             if stored is not None:
-                stored.next_run_at = task.next_run_at
+                stored.next_run_at = next_run_at
                 session.commit()
+
+    async def _send_startup_report(self, result: dict[str, Any]) -> None:
+        from app.notify.events import notify
+
+        recovered_count = int(result.get("recovered_count", 0))
+        interrupted_count = int(result.get("interrupted", 0))
+        body = f"Online. Recovered {recovered_count} missed tasks."
+        if interrupted_count:
+            body += f" Marked {interrupted_count} unfinished task runs interrupted."
+        await notify(
+            "startup_recovery",
+            "JARVIS is online",
+            body,
+            "normal",
+            service=self._notification_service,
+        )
 
     def _remove_job(self, task_id: int) -> None:
         job_id = f"{JOB_PREFIX}{task_id}"

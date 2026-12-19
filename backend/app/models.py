@@ -41,6 +41,7 @@ class Task(Base):
     kind: Mapped[str] = mapped_column(String(100), nullable=False)
     schedule: Mapped[str | None] = mapped_column(String(200))
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    catch_up: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

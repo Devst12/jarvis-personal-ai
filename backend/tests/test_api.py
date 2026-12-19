@@ -1,7 +1,21 @@
-﻿from fastapi.testclient import TestClient
+import pytest
+from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from app.notify.telegram import TelegramBot
+
+
+@pytest.fixture(autouse=True)
+def disable_real_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def disabled_start(_self: TelegramBot) -> bool:
+        return False
+
+    async def disabled_stop(_self: TelegramBot) -> None:
+        return None
+
+    monkeypatch.setattr(TelegramBot, "start", disabled_start)
+    monkeypatch.setattr(TelegramBot, "stop", disabled_stop)
 
 
 def test_health_is_public_and_reports_database() -> None:

@@ -57,7 +57,7 @@ async def _run_kind(kind: str, params: dict[str, Any]) -> str:
     return await runner(params)
 
 
-async def run_task(task_id: int) -> dict[str, Any]:
+async def run_task(task_id: int, _schedule_spec: str | None = None) -> dict[str, Any]:
     """Run a configured task once and persist its full execution record."""
     with SessionLocal() as session:
         task = session.get(Task, task_id)

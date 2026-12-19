@@ -39,6 +39,15 @@ def init_db(target_engine: Engine | None = None) -> None:
         with database_engine.begin() as connection:
             connection.exec_driver_sql("ALTER TABLE messages ADD COLUMN meta JSON")
 
+    task_columns = {
+        column["name"] for column in inspect(database_engine).get_columns("tasks")
+    }
+    if "catch_up" not in task_columns:
+        with database_engine.begin() as connection:
+            connection.exec_driver_sql(
+                "ALTER TABLE tasks ADD COLUMN catch_up BOOLEAN NOT NULL DEFAULT 1"
+            )
+
     article_columns = {
         column["name"] for column in inspect(database_engine).get_columns("articles")
     }

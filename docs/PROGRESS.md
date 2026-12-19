@@ -41,3 +41,9 @@
 - Added authenticated task CRUD, run-now, per-task run history, and filtered run history endpoints; `/tasks` in Telegram now lists schedules and next run times. Schedules use `cron: 0 7 * * *` or `interval: hours=3`.
 - Added `apscheduler>=3.10,<4` for the required persistent scheduler; mocked tests cover schedules, task controls, run history, and failure notifications. All 52 backend tests pass.
 - Live scheduled Telegram delivery has not been verified because bot credentials are not configured.
+
+- Phase 5 Step 5.2 complete: startup recovery marks crash-left `running` records as `interrupted` and compares the saved scheduled fire time with the last successful run.
+- Tasks with `catch_up` enabled run once after downtime regardless of how many intervals were missed; collection and briefing defaults enable catch-up, and cleanup defaults to off.
+- The scheduler preserves future persistent jobs, skips stale due jobs after recovery, and sends one startup summary notification. Added the `catch_up` database migration.
+- Tests simulate 10 hours offline, multiple missed intervals, interrupted runs, and an existing database schema; all 55 backend tests pass.
+- Real laptop sleep/restart recovery has not been tested; recovery behavior is verified with a simulated outage.
