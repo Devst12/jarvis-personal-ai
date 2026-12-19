@@ -105,6 +105,12 @@ def test_task_crud_reschedules_and_run_history_is_persisted(
     client, factory = scheduler_client
     seeded = client.get("/api/tasks").json()
     assert {task["kind"] for task in seeded} >= {"collect_news", "daily_briefing"}
+    weekly = {
+        task["kind"]: task for task in seeded
+        if task["kind"] in {"developer_discovery", "framework_updates"}
+    }
+    assert set(weekly) == {"developer_discovery", "framework_updates"}
+    assert all(task["schedule"] == "cron: 0 9 * * 0" for task in weekly.values())
     invalid = client.post(
         "/api/tasks",
         json={"name": "Bad", "kind": "cleanup", "schedule": "weekly"},
@@ -141,6 +147,9 @@ def test_task_crud_reschedules_and_run_history_is_persisted(
     assert history.json()["total"] == 1
     assert history.json()["items"][0]["result_summary"] == "Mock task finished."
     assert history.json()["items"][0]["duration_ms"] >= 0
+    task_list = client.get("/api/tasks?limit=10&offset=0").json()
+    listed_task = next(item for item in task_list if item["id"] == task_id)
+    assert listed_task["last_run"]["result_summary"] == "Mock task finished."
     assert client.get("/api/runs?status=success").json()["total"] == 1
 
     async def failed_task(_kind: str, _params: dict[str, Any]) -> str:

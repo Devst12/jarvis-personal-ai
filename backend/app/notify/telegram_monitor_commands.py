@@ -35,7 +35,7 @@ class TelegramMonitorCommands:
             await self._send_safe_reply(
                 context.bot,
                 chat.id,
-                "Usage: /monitor add <website_up|rss_keyword|page_change> <URL or keywords>, or /monitor remove <id>.",
+                "Usage: /monitor add <website_up|rss_keyword|page_change|github_release|github_activity> <URL, keywords, or owner/repo>, or /monitor remove <id>.",
             )
             return
         monitor_type = parts[2].lower()

@@ -177,6 +177,22 @@ class SchedulerEngine:
                 enabled=True,
                 params={},
             ),
+            Task(
+                name="Weekly developer project discovery",
+                kind="developer_discovery",
+                schedule="cron: 0 9 * * 0",
+                enabled=True,
+                catch_up=False,
+                params={},
+            ),
+            Task(
+                name="Weekly framework updates",
+                kind="framework_updates",
+                schedule="cron: 0 9 * * 0",
+                enabled=True,
+                catch_up=False,
+                params={},
+            ),
         )
         with SessionLocal() as session:
             existing_kinds = set(session.scalars(select(Task.kind)).all())

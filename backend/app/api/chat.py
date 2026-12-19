@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -133,7 +133,10 @@ async def chat(
 
 
 @router.get("/conversations")
-def list_conversations() -> list[dict[str, int | str | datetime]]:
+def list_conversations(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100_000),
+) -> list[dict[str, int | str | datetime]]:
     with SessionLocal() as session:
         rows = session.execute(
             select(
@@ -144,7 +147,8 @@ def list_conversations() -> list[dict[str, int | str | datetime]]:
             .outerjoin(Message, Message.conversation_id == Conversation.id)
             .group_by(Conversation.id)
             .order_by(Conversation.id.desc())
-            .limit(100)
+            .limit(limit)
+            .offset(offset)
         ).all()
     return [
         {

@@ -29,9 +29,12 @@ class GitHubClient:
         self._http = GitHubHTTPClient(token, transport, sleep, clock)
 
     async def get_json(
-        self, path: str, params: dict[str, str | int] | None = None
+        self,
+        path: str,
+        params: dict[str, str | int] | None = None,
+        refresh: bool = False,
     ) -> CachedGitHubResponse:
-        return await self._http.get_json(path, params)
+        return await self._http.get_json(path, params, refresh)
 
     async def search_repositories(
         self,
@@ -120,9 +123,13 @@ class GitHubClient:
             "readme": self._readme_text(readme),
         }
 
-    async def latest_release(self, repository: str) -> dict[str, Any] | None:
+    async def latest_release(
+        self, repository: str, refresh: bool = False
+    ) -> dict[str, Any] | None:
         owner, repo = self._parse_repository(repository)
-        response = await self.get_json(f"/repos/{owner}/{repo}/releases/latest")
+        response = await self.get_json(
+            f"/repos/{owner}/{repo}/releases/latest", refresh=refresh
+        )
         if response.status_code == 404:
             return None
         self._require_success(response)
@@ -135,6 +142,61 @@ class GitHubClient:
             "published_at": data.get("published_at"),
             "url": data.get("html_url"),
             "body": str(data.get("body") or "")[:5000],
+        }
+
+    async def activity(
+        self, repository: str, since: datetime, refresh: bool = True
+    ) -> dict[str, Any]:
+        owner, repo = self._parse_repository(repository)
+        since_utc = since.replace(tzinfo=timezone.utc) if since.tzinfo is None else since.astimezone(timezone.utc)
+        since_text = since_utc.isoformat(timespec="seconds").replace("+00:00", "Z")
+        commits = await self.get_json(
+            f"/repos/{owner}/{repo}/commits",
+            {"per_page": 5, "since": since_text},
+            refresh=refresh,
+        )
+        self._require_success(commits)
+        issues = await self.get_json(
+            "/search/issues",
+            {
+                "q": f"repo:{owner}/{repo} is:issue updated:>={since_utc.date().isoformat()}",
+                "per_page": 5,
+                "sort": "updated",
+                "order": "desc",
+            },
+            refresh=refresh,
+        )
+        self._require_success(issues)
+        commit_rows = commits.payload if isinstance(commits.payload, list) else []
+        issue_payload = issues.payload if isinstance(issues.payload, dict) else {}
+        issue_rows = issue_payload.get("items", [])
+        commit_items = [
+            {
+                "sha": str(row.get("sha") or "")[:12],
+                "message": str((row.get("commit") or {}).get("message") or "").splitlines()[0][:240],
+                "url": row.get("html_url"),
+            }
+            for row in commit_rows
+            if isinstance(row, dict) and isinstance(row.get("commit"), dict)
+        ]
+        issue_items = [
+            {
+                "number": row.get("number"),
+                "title": str(row.get("title") or "")[:240],
+                "state": row.get("state"),
+                "updated_at": row.get("updated_at"),
+                "url": row.get("html_url"),
+            }
+            for row in issue_rows
+            if isinstance(row, dict)
+        ] if isinstance(issue_rows, list) else []
+        return {
+            "repository": f"{owner}/{repo}",
+            "since": since_text,
+            "commit_count": self._count_pages(commits),
+            "commits": commit_items,
+            "issue_count": int(issue_payload.get("total_count", 0)),
+            "issues": issue_items,
         }
 
     @staticmethod

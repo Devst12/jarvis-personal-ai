@@ -45,7 +45,10 @@ class GitHubHTTPClient:
         self._rate_reset: float | None = None
 
     async def get_json(
-        self, path: str, params: dict[str, str | int] | None = None
+        self,
+        path: str,
+        params: dict[str, str | int] | None = None,
+        refresh: bool = False,
     ) -> CachedGitHubResponse:
         query = urlencode(sorted((params or {}).items()))
         token_scope = (
@@ -54,9 +57,10 @@ class GitHubHTTPClient:
             else "anonymous"
         )
         cache_key = f"{token_scope}:GET:{path}?{query}"
-        cached = get_cached_response(cache_key)
-        if cached is not None:
-            return cached
+        if not refresh:
+            cached = get_cached_response(cache_key)
+            if cached is not None:
+                return cached
         response = await self._request(path, params or {})
         store_response(
             cache_key,

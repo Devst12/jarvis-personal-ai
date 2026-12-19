@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.api.chat import router as chat_router
@@ -13,8 +14,11 @@ from app.api.news import router as news_router
 from app.api.research import router as research_router
 from app.api.tools import router as tools_router
 from app.api.tasks import router as tasks_router
+from app.api.dashboard import router as dashboard_router
+from app.api.settings import router as settings_router
 from app.brain.llm import LLMClient
 from app.agents.research_runner import ResearchRunner
+from app.agents.developer import find_projects
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
@@ -22,6 +26,7 @@ from app.notify.telegram import TelegramBot
 from app.scheduler.engine import SchedulerEngine
 from app.tools.registry import create_default_registry
 from app.tools.research_tools import make_start_research_tool
+from app.settings_store import apply_persisted_settings
 
 APP_VERSION = "0.1.0"
 _STARTED_AT = time.monotonic()
@@ -49,6 +54,7 @@ async def require_api_token(
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.data_dir / "logs" / "jarvis.log", settings.log_level)
     init_db()
+    apply_persisted_settings()
     _app.state.llm_client = LLMClient()
     _app.state.tool_registry = create_default_registry()
     research_runner = ResearchRunner(
@@ -74,12 +80,20 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             registry=_app.state.tool_registry,
         )
 
+    async def project_finder(goal: str) -> dict[str, object]:
+        return await find_projects(
+            goal,
+            llm_client=_app.state.llm_client,
+            tool_registry=_app.state.tool_registry,
+        )
+
     telegram_bot = TelegramBot(
         settings.telegram_bot_token,
         settings.telegram_allowed_chat_id,
         chat_handler=telegram_chat_handler,
         tool_registry=_app.state.tool_registry,
         research_runner=research_runner,
+        project_finder=project_finder,
     )
     research_runner.set_completion_notifier(telegram_bot.send_research_completion)
     _app.state.telegram_bot = telegram_bot
@@ -103,6 +117,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="JARVIS API", version=APP_VERSION, lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 api_router = APIRouter(prefix="/api", dependencies=[Depends(require_api_token)])
 api_router.include_router(chat_router)
 api_router.include_router(memory_router)
@@ -110,6 +131,8 @@ api_router.include_router(news_router)
 api_router.include_router(tools_router)
 api_router.include_router(tasks_router)
 api_router.include_router(research_router)
+api_router.include_router(dashboard_router)
+api_router.include_router(settings_router)
 
 
 @app.get("/health")

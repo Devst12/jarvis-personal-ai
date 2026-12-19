@@ -20,6 +20,14 @@ class GitHubRepositoryArgs(BaseModel):
     repository: str = Field(min_length=3, max_length=204)
 
 
+class GitHubReleaseArgs(GitHubRepositoryArgs):
+    refresh: bool = False
+
+
+class GitHubActivityArgs(GitHubRepositoryArgs):
+    since: str = Field(min_length=20, max_length=40)
+
+
 def _error(exc: GitHubClientError) -> dict[str, object]:
     return {"ok": False, "error": str(exc)}
 
@@ -57,18 +65,36 @@ async def github_repo_info(args: GitHubRepositoryArgs) -> dict[str, object]:
     name="github_latest_release",
     description="Read the latest published GitHub release for owner/repository.",
     level=1,
-    schema=GitHubRepositoryArgs,
+    schema=GitHubReleaseArgs,
 )
-async def github_latest_release(args: GitHubRepositoryArgs) -> dict[str, object]:
+async def github_latest_release(args: GitHubReleaseArgs) -> dict[str, object]:
     try:
-        release = await GitHubClient().latest_release(args.repository)
+        release = await GitHubClient().latest_release(args.repository, args.refresh)
         return {"ok": True, "repository": args.repository, "release": release}
     except GitHubClientError as exc:
         return _error(exc)
+
+
+@tool(
+    name="github_activity",
+    description="Read recent commits and updated issues for a repository since an ISO 8601 timestamp.",
+    level=1,
+    schema=GitHubActivityArgs,
+)
+async def github_activity(args: GitHubActivityArgs) -> dict[str, object]:
+    from datetime import datetime
+
+    try:
+        since = datetime.fromisoformat(args.since.replace("Z", "+00:00"))
+        result = await GitHubClient().activity(args.repository, since, refresh=True)
+        return {"ok": True, **result}
+    except (GitHubClientError, ValueError) as exc:
+        return _error(exc if isinstance(exc, GitHubClientError) else GitHubClientError("Invalid since timestamp."))
 
 
 GITHUB_TOOLS: tuple[ToolFunction, ...] = (
     github_search_repos,
     github_repo_info,
     github_latest_release,
+    github_activity,
 )

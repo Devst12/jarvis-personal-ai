@@ -67,7 +67,9 @@ def add(
         return item
 
 
-def search(query: str, limit: int = 5) -> list[MemoryItem]:
+def search(
+    query: str, limit: int = 5, offset: int = 0, kind: str | None = None
+) -> list[MemoryItem]:
     tokens = re.findall(r"[\w]+", query, flags=re.UNICODE)
     if not tokens:
         return []
@@ -76,11 +78,13 @@ def search(query: str, limit: int = 5) -> list[MemoryItem]:
     with SessionLocal() as session:
         rows = session.execute(
             text(
-                "SELECT rowid FROM memory_items_fts "
+                "SELECT memory_items_fts.rowid FROM memory_items_fts "
+                "JOIN memory_items ON memory_items.id = memory_items_fts.rowid "
                 "WHERE memory_items_fts MATCH :query "
-                "ORDER BY bm25(memory_items_fts) LIMIT :limit"
+                "AND (:kind IS NULL OR memory_items.kind = :kind) "
+                "ORDER BY bm25(memory_items_fts) LIMIT :limit OFFSET :offset"
             ),
-            {"query": fts_query, "limit": safe_limit},
+            {"query": fts_query, "limit": safe_limit, "offset": max(offset, 0), "kind": kind},
         ).all()
         ids = [int(row[0]) for row in rows]
         if not ids:
@@ -124,13 +128,18 @@ def delete(memory_id: int) -> bool:
         return True
 
 
-def list_recent(limit: int = 20) -> list[MemoryItem]:
+def list_recent(
+    limit: int = 20, offset: int = 0, kind: str | None = None
+) -> list[MemoryItem]:
     safe_limit = max(1, min(limit, 100))
+    statement = select(MemoryItem)
+    if kind is not None:
+        statement = statement.where(MemoryItem.kind == _kind(kind))
     with SessionLocal() as session:
         return list(
             session.scalars(
-                select(MemoryItem)
-                .order_by(MemoryItem.created_at.desc(), MemoryItem.id.desc())
+                statement.order_by(MemoryItem.created_at.desc(), MemoryItem.id.desc())
                 .limit(safe_limit)
+                .offset(max(offset, 0))
             ).all()
         )

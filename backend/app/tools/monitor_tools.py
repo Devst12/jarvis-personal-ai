@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 from ipaddress import ip_address
+import re
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import Monitor, Task
 from app.tools.registry import tool
 
-MonitorType = Literal["website_up", "rss_keyword", "page_change"]
+MonitorType = Literal[
+    "website_up", "rss_keyword", "page_change", "github_release", "github_activity"
+]
 
 
 class MonitorArgs(BaseModel):
@@ -21,6 +24,8 @@ class MonitorArgs(BaseModel):
     target: str = Field(min_length=1, max_length=2048)
     keywords: list[str] = Field(default_factory=list, max_length=20)
     check_interval_minutes: int = Field(default=5, ge=1, le=1440)
+    major_only: bool = False
+    threshold: int = Field(default=1, ge=1, le=100)
 
     @field_validator("target")
     @classmethod
@@ -29,6 +34,14 @@ class MonitorArgs(BaseModel):
         if not target:
             raise ValueError("Monitor target cannot be empty.")
         return target
+
+    @model_validator(mode="after")
+    def validate_github_target(self) -> "MonitorArgs":
+        if self.monitor_type.startswith("github_") and not re.fullmatch(
+            r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}", self.target
+        ):
+            raise ValueError("GitHub monitor targets must use owner/repository format.")
+        return self
 
 
 class MonitorIdArgs(BaseModel):
@@ -75,6 +88,8 @@ def add_monitor(args: MonitorArgs) -> dict[str, Any]:
     params = {
         "keywords": keywords,
         "check_interval_minutes": args.check_interval_minutes,
+        "major_only": args.major_only,
+        "threshold": args.threshold,
     }
     with SessionLocal() as session:
         monitor = Monitor(

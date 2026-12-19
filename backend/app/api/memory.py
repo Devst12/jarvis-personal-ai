@@ -32,11 +32,15 @@ def _serialize(item: MemoryItem) -> dict[str, object]:
 @router.get("/memory")
 def list_memory(
     limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100_000),
     kind: Literal["preference", "project", "decision", "research", "note"] | None = None,
+    q: str | None = Query(default=None, min_length=1, max_length=500),
 ) -> list[dict[str, object]]:
-    items = store.list_recent(limit)
-    if kind is not None:
-        items = [item for item in items if item.kind == kind]
+    items = (
+        store.search(q, limit=limit, offset=offset, kind=kind)
+        if q
+        else store.list_recent(limit=limit, offset=offset, kind=kind)
+    )
     return [_serialize(item) for item in items]
 
 
@@ -44,8 +48,10 @@ def list_memory(
 def search_memory(
     q: str = Query(min_length=1, max_length=500),
     limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100_000),
+    kind: Literal["preference", "project", "decision", "research", "note"] | None = None,
 ) -> list[dict[str, object]]:
-    return [_serialize(item) for item in store.search(q, limit)]
+    return [_serialize(item) for item in store.search(q, limit, offset, kind)]
 
 
 @router.post("/memory", status_code=status.HTTP_201_CREATED)

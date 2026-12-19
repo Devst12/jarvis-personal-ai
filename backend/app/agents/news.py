@@ -57,6 +57,11 @@ async def collect(
     feeds_path: Path | None = None,
 ) -> dict[str, Any]:
     configured_feeds = list(feeds) if feeds is not None else load_feeds(feeds_path)
+    if feeds is None:
+        from app.settings_store import disabled_feed_names
+
+        disabled = disabled_feed_names()
+        configured_feeds = [feed for feed in configured_feeds if feed.name not in disabled]
     configured_feeds = [feed for feed in configured_feeds if feed.enabled]
     feed_names = [feed.name for feed in configured_feeds]
 

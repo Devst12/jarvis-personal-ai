@@ -78,3 +78,17 @@
 - Registered `github_search_repos`, `github_repo_info`, and `github_latest_release` as level 1 tools. `GITHUB_TOKEN` remains in `.env`; requests use bounded timeouts, two retries, max five concurrent calls, and graceful rate-limit handling.
 - Added a one-hour SQLite response cache scoped to the credential identity; no GitHub token is stored or logged. Mocked full backend tests pass: 100 passed.
 - Live GitHub API calls were not made; public and authenticated rate-limit behavior remains unverified against the live service.
+
+- Phase 7 Step 7.2 complete: `find_projects(goal, count=5)` asks the smart model for 3-5 search queries, uses registered GitHub tools to collect candidate metadata, then writes three-line verdicts for the ranked finalists.
+- Filters remove archived, unlicensed, or stale repositories; `GITHUB_MAX_INACTIVE_DAYS` configures the activity window (default 365 days). Scores combine log-scaled stars, activity, README quality, license, issue health, and fork/star ratio.
+- Added Telegram `/findrepos <goal>` with a ranked shortlist table and an explicit note that stars indicate popularity, not quality. Run through the configured smart model and existing `GITHUB_TOKEN` setting.
+- Mocked full backend suite passes: 106 tests. Live model and GitHub discovery were not run end to end.
+
+- Phase 7 Step 7.3 complete: Telegram /watch and /unwatch configure release and activity monitors; release tags are persisted and alert once, with fast-model summaries and links. Daily briefings include watched repositories.
+- Phase 7 Step 7.4 complete: Sunday 09:00 reports find projects from saved developer preferences and summarize watched framework updates; prior recommendations are excluded.
+- Verification: full mocked backend suite passes, 113 tests. No live GitHub or LLM calls were made; scheduled reports use configured credentials at runtime.
+
+- Phase 8 Step 8.1 complete: added protected overview, merged activity, system resource/provider status, paginated/filterable dashboard lists, localhost-only CORS, and persistent quiet-hour, RSS-feed, and tool-allowlist settings.
+- Phase 8 Steps 8.2-8.3 complete: built the dark, responsive Next.js dashboard with server-verified API-token login in an httpOnly cookie, a fixed localhost API proxy, overview, news, briefing, research, memory, and system views.
+- Phase 8 Step 8.4 complete: added task scheduling/run history, research starts, memory CRUD, approval review with confirmation, and feed/quiet-hour/permission controls. JARVIS is healthy and the dashboard is serving on 127.0.0.1:3000.
+- Verification: 116 backend tests pass; `npm run build` and `npm run lint` pass; local login and protected API proxy were checked. Node.js 26 LTS and psutil were installed; phone layout has not been exercised in a real browser/device.

@@ -26,13 +26,15 @@ def list_tools(
 @router.get("/approvals")
 def list_approvals(
     status: Literal["pending", "approved", "rejected", "completed", "failed", "expired"] | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100_000),
 ) -> list[dict[str, object]]:
     expire_pending_approvals()
-    statement = select(PendingApproval).order_by(PendingApproval.id.desc()).limit(100)
+    statement = select(PendingApproval).order_by(PendingApproval.id.desc())
     if status is not None:
         statement = statement.where(PendingApproval.status == status)
     with SessionLocal() as session:
-        approvals = session.scalars(statement).all()
+        approvals = session.scalars(statement.limit(limit).offset(offset)).all()
         return [
             {
                 "id": item.id,

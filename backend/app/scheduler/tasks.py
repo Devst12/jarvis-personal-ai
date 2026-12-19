@@ -69,6 +69,26 @@ async def _run_research(params: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+async def _run_developer_discovery(_params: dict[str, Any]) -> dict[str, Any]:
+    from app.agents.developer_reporting import build_developer_discovery_report
+
+    result = await build_developer_discovery_report()
+    return {
+        "summary": str(result["summary"]),
+        "notifications": [result["notification"]],
+    }
+
+
+async def _run_framework_updates(_params: dict[str, Any]) -> dict[str, Any]:
+    from app.agents.developer_reporting import build_framework_updates_report
+
+    result = await build_framework_updates_report()
+    return {
+        "summary": str(result["summary"]),
+        "notifications": [result["notification"]],
+    }
+
+
 TASK_RUNNERS = MappingProxyType(
     {
         "daily_briefing": _run_daily_briefing,
@@ -76,6 +96,8 @@ TASK_RUNNERS = MappingProxyType(
         "cleanup": _run_cleanup,
         "monitor": _run_monitor,
         "research": _run_research,
+        "developer_discovery": _run_developer_discovery,
+        "framework_updates": _run_framework_updates,
     }
 )
 

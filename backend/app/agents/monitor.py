@@ -222,6 +222,8 @@ def _check_rss_keyword(monitor: Monitor, checked_at: datetime) -> tuple[dict[str
 async def check_monitor(
     monitor_id: int,
     transport: httpx.AsyncBaseTransport | None = None,
+    tool_registry: Any | None = None,
+    llm_client: Any | None = None,
 ) -> dict[str, Any]:
     monitor = _load_monitor(monitor_id)
     if monitor is None:
@@ -235,6 +237,15 @@ async def check_monitor(
         state, result = await _check_page_change(monitor, transport)
     elif monitor.monitor_type == "rss_keyword":
         state, result = _check_rss_keyword(monitor, checked_at)
+    elif monitor.monitor_type in {"github_release", "github_activity"}:
+        from app.agents.github_monitor import check_github_monitor
+
+        state, result = await check_github_monitor(
+            monitor,
+            registry=tool_registry,
+            llm_client=llm_client,
+            now=checked_at,
+        )
     else:
         return _result(False, f"Unknown monitor type: {monitor.monitor_type}.")
     _save_monitor_state(monitor_id, state, checked_at)

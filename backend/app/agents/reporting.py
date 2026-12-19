@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.config import PROJECT_ROOT, settings
 from app.db import SessionLocal
-from app.models import Article, Report
+from app.models import Article, Monitor, Report
 
 MAX_PER_CATEGORY = 5
 TELEGRAM_MAX_LENGTH = 3500
@@ -57,12 +57,20 @@ def _telegram_text(
     top_articles: list[Article],
     grouped: dict[str, list[Article]],
     zone: ZoneInfo,
+    watched_repos: list[dict[str, str]],
 ) -> str:
     lines = [f"JARVIS Briefing · {target_date.isoformat()}", "", "Top 3 today"]
     lines.extend(_article_line(article, zone) for article in top_articles)
     for category, articles in sorted(grouped.items()):
         lines.extend(["", category.replace("_", " ").title()])
         lines.extend(_article_line(article, zone) for article in articles)
+    lines.extend(["", "Watched repos"])
+    lines.extend(
+        f"- {item['repository']}: {item['status']}"
+        for item in watched_repos
+    )
+    if not watched_repos:
+        lines.append("- No repositories are being watched.")
 
     accepted: list[str] = []
     for line in lines:
@@ -91,6 +99,25 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
             category: articles[:MAX_PER_CATEGORY]
             for category, articles in grouped_all.items()
         }
+        monitors = session.scalars(
+            select(Monitor)
+            .where(
+                Monitor.enabled.is_(True),
+                Monitor.monitor_type.in_(["github_release", "github_activity"]),
+            )
+            .order_by(Monitor.target.asc(), Monitor.monitor_type.asc())
+        ).all()
+        watched_repos = [
+            {
+                "repository": monitor.target,
+                "status": (
+                    f"latest release {monitor.last_state.get('tag')}"
+                    if monitor.monitor_type == "github_release" and monitor.last_state.get("tag")
+                    else "release and activity monitoring"
+                ),
+            }
+            for monitor in monitors
+        ]
         top_articles = sorted(
             (article for articles in grouped.values() for article in articles),
             key=lambda article: (
@@ -132,6 +159,13 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
         for category, articles in sorted(grouped.items()):
             markdown_lines.extend(["", f"## {category.replace('_', ' ').title()}"])
             markdown_lines.extend(_article_line(article, zone) for article in articles)
+        markdown_lines.extend(["", "## Watched repos"])
+        markdown_lines.extend(
+            f"- {item['repository']}: {item['status']}"
+            for item in watched_repos
+        )
+        if not watched_repos:
+            markdown_lines.append("No repositories are being watched.")
         markdown_lines.extend(
             [
                 "",
@@ -142,7 +176,9 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
             ]
         )
         markdown = "\n".join(markdown_lines).strip() + "\n"
-        telegram = _telegram_text(briefing_date, top_articles, grouped, zone)
+        telegram = _telegram_text(
+            briefing_date, top_articles, grouped, zone, watched_repos
+        )
         report_path = settings.data_dir / "reports" / f"briefing-{briefing_date.isoformat()}.md"
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(markdown, encoding="utf-8")

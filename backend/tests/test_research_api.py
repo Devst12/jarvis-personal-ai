@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.agents import research_state
 from app.api import research as research_api
 from app.db import create_database_engine, init_db
-from app.models import Report
+from app.models import Report, ResearchJob
 
 
 class FakeRunner:
@@ -73,6 +73,23 @@ def test_research_endpoints_start_track_and_list_reports(
     assert listed.status_code == 200
     assert listed.json()["items"][0]["id"] == report_id
     assert listed.json()["items"][0]["file"] == "data/reports/existing.md"
+
+    detail = client.get(f"/api/reports/{report_id}")
+    assert detail.status_code == 200
+    assert detail.json()["markdown"] == "# Existing report"
+
+    with factory() as session:
+        session.add(
+            ResearchJob(
+                topic="Active research", depth="normal", status="running",
+                stage="collect_sources", progress=45,
+            )
+        )
+        session.commit()
+    jobs = client.get("/api/research/jobs?status=running&limit=10&offset=0")
+    assert jobs.status_code == 200
+    assert jobs.json()["items"][0]["topic"] == "Active research"
+    assert jobs.json()["items"][0]["progress"] == 45
 
 
 def test_start_rejects_missing_previous_report(

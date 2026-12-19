@@ -14,6 +14,8 @@ from app.config import settings
 from app.db import SessionLocal
 from app.models import Conversation, Setting, Task
 from app.notify.telegram_monitor_commands import TelegramMonitorCommands
+from app.notify.telegram_developer_commands import ProjectFinder, TelegramDeveloperCommands
+from app.notify.telegram_news_commands import TelegramNewsCommands
 from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -21,7 +23,7 @@ ReplyHandler = Callable[[Bot, int, str], Awaitable[None]]
 ChatHandler = Callable[[str, int], Awaitable[dict[str, Any]]]
 
 
-class TelegramCommands(TelegramMonitorCommands):
+class TelegramCommands(TelegramDeveloperCommands, TelegramMonitorCommands, TelegramNewsCommands):
     def __init__(
         self,
         send_safe_reply: ReplyHandler,
@@ -29,12 +31,14 @@ class TelegramCommands(TelegramMonitorCommands):
         chat_handler: ChatHandler | None,
         tool_registry: ToolRegistry | None,
         research_runner: Any | None = None,
+        project_finder: ProjectFinder | None = None,
     ) -> None:
         self._send_safe_reply = send_safe_reply
         self._send_plain_reply = send_plain_reply
         self._chat_handler = chat_handler
         self._tool_registry = tool_registry
         self._research_runner = research_runner
+        self._project_finder = project_finder
 
     async def text_message(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
@@ -283,25 +287,6 @@ class TelegramCommands(TelegramMonitorCommands):
         return await self._tool_registry.run_tool(
             name, args, actor="telegram_owner"
         )
-
-    @staticmethod
-    def _news_text(category: str) -> str:
-        from app.api.news import list_news
-
-        result = list_news(category=category, q=None, limit=5, offset=0)
-        items = result["items"]
-        if not items:
-            return f"No recent articles in {category.replace('_', ' ')}."
-        lines = [f"Latest {category.replace('_', ' ')} articles"]
-        for item in items:
-            title = str(item.get("title") or "Untitled")
-            url = str(item.get("url") or "")
-            summary = str(item.get("summary") or "")
-            importance = item.get("importance")
-            rank = f"Importance {importance}/5 - " if importance else ""
-            lines.append(f"- {title} ({url})\n  {rank}{summary}")
-        return "\n".join(lines)
-
 
 def _markdown_links_to_plain_urls(text: str) -> str:
     import re

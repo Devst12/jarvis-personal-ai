@@ -15,7 +15,10 @@ from app.scheduler.engine import SchedulerEngine
 from app.scheduler.schedules import parse_schedule
 
 router = APIRouter()
-TaskKind = Literal["collect_news", "daily_briefing", "cleanup", "monitor", "research"]
+TaskKind = Literal[
+    "collect_news", "daily_briefing", "cleanup", "monitor", "research",
+    "developer_discovery", "framework_updates",
+]
 
 
 class TaskCreate(BaseModel):
@@ -64,7 +67,7 @@ def get_scheduler(request: Request) -> SchedulerEngine:
     return request.app.state.scheduler
 
 
-def _task_dict(task: Task) -> dict[str, object]:
+def _task_dict(task: Task, latest_run: TaskRun | None = None) -> dict[str, object]:
     return {
         "id": task.id,
         "name": task.name,
@@ -74,6 +77,17 @@ def _task_dict(task: Task) -> dict[str, object]:
         "catch_up": task.catch_up,
         "params": task.params,
         "next_run_at": task.next_run_at,
+        "last_run": (
+            {
+                "id": latest_run.id,
+                "status": latest_run.status,
+                "started_at": latest_run.started_at,
+                "result_summary": latest_run.result_summary,
+                "error": latest_run.error,
+            }
+            if latest_run is not None
+            else None
+        ),
     }
 
 
@@ -119,10 +133,25 @@ def _validate_task_params(kind: str, params: dict[str, Any]) -> None:
 
 
 @router.get("/tasks")
-def list_tasks() -> list[dict[str, object]]:
+def list_tasks(
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=100_000),
+) -> list[dict[str, object]]:
+    latest_run_id = (
+        select(func.max(TaskRun.id))
+        .where(TaskRun.task_id == Task.id)
+        .correlate(Task)
+        .scalar_subquery()
+    )
     with SessionLocal() as session:
-        tasks = session.scalars(select(Task).order_by(Task.id.asc())).all()
-        return [_task_dict(task) for task in tasks]
+        rows = session.execute(
+            select(Task, TaskRun)
+            .outerjoin(TaskRun, TaskRun.id == latest_run_id)
+            .order_by(Task.id.asc())
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        return [_task_dict(task, last_run) for task, last_run in rows]
 
 
 @router.post("/tasks", status_code=status.HTTP_201_CREATED)

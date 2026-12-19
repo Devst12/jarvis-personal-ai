@@ -115,3 +115,17 @@ def test_builder_registers_monitor_commands() -> None:
     }
 
     assert {"monitor", "monitors"} <= command_names
+
+
+def test_builder_registers_github_watch_commands() -> None:
+    from telegram.ext import CommandHandler
+
+    application = TelegramBot(token="test-token", allowed_chat_id="123")._build_application()
+    command_names = {
+        command
+        for handler in application.handlers[0]
+        if isinstance(handler, CommandHandler)
+        for command in handler.commands
+    }
+
+    assert {"watch", "unwatch"} <= command_names

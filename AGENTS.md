@@ -20,6 +20,9 @@ LLM access goes through ONE OpenAI-compatible client in brain/llm.py; provider, 
 - Keep idle memory low: no background threads or polling loops unless the task asks for them.
 
 ## Workflow
-- Work on one step only. Do not build features from later phases.
-- When done: run the tests, then add 3-5 lines to docs/PROGRESS.md (what changed, how to run, known gaps).
+- Treat one complete phase in the approved build guide as the default unit of development. When the user asks to continue, do the next step, or do the next phase, finish every unfinished step in the current phase and verify its phase-level acceptance criteria before stopping.
+- Do not stop after one step when the user asked for a phase. Do not start work in the following phase without the user's next request.
+- Complete only one numbered step when the user explicitly limits the request to that step or asks not to finish the phase.
+- Read the guide for that phase, follow its technical requirements, and keep implementation within that phase. The user's direct instructions take precedence over the guide.
+- When the requested unit is complete: run the backend tests, then add 3-5 lines to docs/PROGRESS.md describing what changed, how to use it, test results, and known gaps.
 - If a requirement is unclear or an API behaves differently than expected, stop and say so instead of guessing.

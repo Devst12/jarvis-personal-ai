@@ -7,16 +7,8 @@ from telegram import Bot, Message, Update
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
 from telegram.helpers import escape_markdown
-from telegram.ext import (
-    Application,
-    ApplicationHandlerStop,
-    CallbackQueryHandler,
-    CommandHandler,
-    ContextTypes,
-    MessageHandler,
-    TypeHandler,
-    filters,
-)
+from telegram.ext import (Application, ApplicationHandlerStop, CallbackQueryHandler,
+                          CommandHandler, ContextTypes, MessageHandler, TypeHandler, filters)
 
 from app.tools.registry import ToolRegistry
 from app.notify.events import notify
@@ -73,6 +65,7 @@ class TelegramBot:
         chat_handler: TelegramChatHandler | None = None,
         tool_registry: ToolRegistry | None = None,
         research_runner: Any | None = None,
+        project_finder: Callable[[str], Awaitable[dict[str, Any]]] | None = None,
     ) -> None:
         self._token = token.strip() if token else ""
         self._allowed_chat_id = allowed_chat_id.strip() if allowed_chat_id else ""
@@ -84,6 +77,7 @@ class TelegramBot:
         self._chat_handler = chat_handler
         self._tool_registry = tool_registry
         self._research_runner = research_runner
+        self._project_finder = project_finder
         from app.notify.telegram_notifications import TelegramNotifications
 
         self._notifications = TelegramNotifications(
@@ -182,9 +176,13 @@ class TelegramBot:
             self._chat_handler,
             self._tool_registry,
             self._research_runner,
+            self._project_finder,
         )
         application.add_handler(CommandHandler("brief", commands.brief_command))
         application.add_handler(CommandHandler("research", commands.research_command))
+        application.add_handler(CommandHandler("findrepos", commands.findrepos_command))
+        application.add_handler(CommandHandler("watch", commands.watch_command))
+        application.add_handler(CommandHandler("unwatch", commands.unwatch_command))
         application.add_handler(CommandHandler("news", commands.news_command))
         application.add_handler(CommandHandler("remember", commands.remember_command))
         application.add_handler(
@@ -262,6 +260,9 @@ class TelegramBot:
             "Commands:\n/start ? start JARVIS\n/help ? show commands\n/status ? check service status\n"
             "/brief ? latest briefing\n/news <category> ? recent feed items\n"
             "/research <topic> [--from <report_id>] ? sourced research\n"
+            "/findrepos <goal> ? discover open-source projects\n"
+            "/watch <owner/repo> [--major-only] ? follow releases and activity\n"
+            "/unwatch <owner/repo> ? stop following a repository\n"
             "/tasks ? scheduled tasks\n/monitor add <type> <target> ? add a monitor\n"
             "/monitors ? list monitors\n/monitor remove <id> ? remove a monitor\n"
             "/remember <text> ? save a note\n/search_memory <query> ? search memory\n/new ? new conversation",
