@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_model_fast: str | None = None
     llm_model_smart: str | None = None
+    llm_max_requests_per_minute: int = Field(default=10, ge=1)
     telegram_bot_token: str | None = None
     telegram_allowed_chat_id: str | None = None
     github_token: str | None = None
