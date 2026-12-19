@@ -11,3 +11,4 @@ trafilatura
 pyyaml
 rapidfuzz
 python-telegram-bot>=22,<23
+apscheduler>=3.10,<4

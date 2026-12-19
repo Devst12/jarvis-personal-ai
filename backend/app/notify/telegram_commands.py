@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.agents.reporting import build_daily_briefing
 from app.config import settings
 from app.db import SessionLocal
-from app.models import Conversation, Setting
+from app.models import Conversation, Setting, Task
 from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -167,10 +167,24 @@ class TelegramCommands:
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
         chat = update.effective_chat
-        if chat is not None:
-            await self._send_safe_reply(
-                context.bot, chat.id, "Task commands will be available in Phase 5."
-            )
+        if chat is None:
+            return
+        with SessionLocal() as session:
+            tasks = session.scalars(select(Task).order_by(Task.id.asc())).all()
+            lines = []
+            for task in tasks:
+                state = "enabled" if task.enabled else "disabled"
+                next_run = (
+                    task.next_run_at.isoformat(timespec="minutes")
+                    if task.next_run_at is not None
+                    else "not scheduled"
+                )
+                lines.append(
+                    f"#{task.id} {task.name} [{state}]\n"
+                    f"  {task.kind} | {task.schedule} | next: {next_run}"
+                )
+        text = "\n".join(lines) if lines else "No scheduled tasks are configured."
+        await self._send_safe_reply(context.bot, chat.id, text)
 
     async def new_command(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE

@@ -14,7 +14,7 @@ from app.agents import reporting
 from app.api import news as news_api
 from app.db import create_database_engine, init_db
 from app.memory import store as memory_store
-from app.models import Article, Conversation, MemoryItem, Report, Setting
+from app.models import Article, Conversation, MemoryItem, Report, Setting, Task
 from app.notify import telegram_commands as telegram_commands_module
 from app.notify.telegram_commands import TelegramCommands
 from app.tools import builtin, registry as registry_module
@@ -148,6 +148,15 @@ def test_brief_news_and_tasks_commands(
     now = datetime.now(timezone.utc)
     with telegram_command_database() as session:
         session.add(
+            Task(
+                name="Daily briefing",
+                kind="daily_briefing",
+                schedule="cron: 0 7 * * *",
+                enabled=True,
+                params={},
+            )
+        )
+        session.add(
             Report(
                 title="Daily briefing",
                 kind="daily_briefing",
@@ -189,4 +198,4 @@ def test_brief_news_and_tasks_commands(
     assert "News story - https://news.test/story" in plain_reply.await_args.args[2]
     assert safe_reply.await_count == 2
     assert "AI development update" in safe_reply.await_args_list[0].args[2]
-    assert "Phase 5" in safe_reply.await_args_list[1].args[2]
+    assert "Daily briefing" in safe_reply.await_args_list[1].args[2]

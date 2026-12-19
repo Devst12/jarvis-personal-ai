@@ -11,11 +11,13 @@ from app.api.chat import router as chat_router
 from app.api.memory import router as memory_router
 from app.api.news import router as news_router
 from app.api.tools import router as tools_router
+from app.api.tasks import router as tasks_router
 from app.brain.llm import LLMClient
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
 from app.notify.telegram import TelegramBot
+from app.scheduler.engine import SchedulerEngine
 from app.tools.registry import create_default_registry
 
 APP_VERSION = "0.1.0"
@@ -73,9 +75,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         telegram_bot.send_approval_request
     )
     await telegram_bot.start()
+    scheduler = SchedulerEngine(notification_service=telegram_bot)
+    scheduler.start()
+    _app.state.scheduler = scheduler
     try:
         yield
     finally:
+        scheduler.shutdown()
         await telegram_bot.stop()
 
 
@@ -85,6 +91,7 @@ api_router.include_router(chat_router)
 api_router.include_router(memory_router)
 api_router.include_router(news_router)
 api_router.include_router(tools_router)
+api_router.include_router(tasks_router)
 
 
 @app.get("/health")

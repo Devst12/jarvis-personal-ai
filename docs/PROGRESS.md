@@ -35,3 +35,9 @@
 - Level 4 tool requests now send owner-gated Telegram Approve/Reject buttons; requests expire after 24 hours and stale approval actions are rejected.
 - Configure `QUIET_HOURS_START` and `QUIET_HOURS_END` in `.env`; notification delivery uses the configured Telegram owner chat.
 - Mocked tests cover quiet-hour policy, priority delivery, approval callbacks, notification persistence, notifier wiring, and expiry; all 50 backend tests pass. Live Telegram verification remains deferred until bot credentials are configured.
+
+- Phase 5 Step 5.1 complete: added an APScheduler 3.x AsyncIOScheduler with a SQLite SQLAlchemy job store, six-hour misfire grace, coalescing, and one instance per task.
+- Startup seeds news collection every three hours and the daily briefing at 07:00 in the configured timezone; task runs persist success/failure, summaries or tracebacks, duration, and next run time.
+- Added authenticated task CRUD, run-now, per-task run history, and filtered run history endpoints; `/tasks` in Telegram now lists schedules and next run times. Schedules use `cron: 0 7 * * *` or `interval: hours=3`.
+- Added `apscheduler>=3.10,<4` for the required persistent scheduler; mocked tests cover schedules, task controls, run history, and failure notifications. All 52 backend tests pass.
+- Live scheduled Telegram delivery has not been verified because bot credentials are not configured.
