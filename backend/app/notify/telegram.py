@@ -184,6 +184,8 @@ class TelegramBot:
             CommandHandler("search_memory", commands.search_memory_command)
         )
         application.add_handler(CommandHandler("tasks", commands.tasks_command))
+        application.add_handler(CommandHandler("monitor", commands.monitor_command))
+        application.add_handler(CommandHandler("monitors", commands.monitors_command))
         application.add_handler(CommandHandler("new", commands.new_command))
         application.add_handler(
             CallbackQueryHandler(self._notifications.approval_callback)
@@ -250,7 +252,11 @@ class TelegramBot:
         await send_message(
             context.bot,
             chat.id,
-            "Commands:\n/start — start JARVIS\n/help — show commands\n/status — check service status",
+            "Commands:\n/start ? start JARVIS\n/help ? show commands\n/status ? check service status\n"
+            "/brief ? latest briefing\n/news <category> ? recent feed items\n"
+            "/tasks ? scheduled tasks\n/monitor add <type> <target> ? add a monitor\n"
+            "/monitors ? list monitors\n/monitor remove <id> ? remove a monitor\n"
+            "/remember <text> ? save a note\n/search_memory <query> ? search memory\n/new ? new conversation",
         )
 
     async def _send_safe_reply(self, bot: Bot, chat_id: int, text: str) -> None:

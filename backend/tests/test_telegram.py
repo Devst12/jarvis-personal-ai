@@ -101,3 +101,17 @@ def test_status_includes_uptime_database_llm_and_next_jobs(
     assert "Database: ok" in status_text
     assert "LLM: not configured" in status_text
     assert "Next scheduled jobs:" in status_text
+
+
+def test_builder_registers_monitor_commands() -> None:
+    from telegram.ext import CommandHandler
+
+    application = TelegramBot(token="test-token", allowed_chat_id="123")._build_application()
+    command_names = {
+        command
+        for handler in application.handlers[0]
+        if isinstance(handler, CommandHandler)
+        for command in handler.commands
+    }
+
+    assert {"monitor", "monitors"} <= command_names

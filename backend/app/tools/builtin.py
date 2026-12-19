@@ -119,4 +119,17 @@ def get_briefing(_args: EmptyArgs) -> dict[str, object] | str:
     return get_latest_briefing() or "No daily briefing has been created yet."
 
 
-BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add, collect_news, get_briefing)
+from app.tools.monitor_tools import add_monitor, list_monitors, remove_monitor
+
+
+BUILTIN_TOOLS = (
+    current_time,
+    save_note,
+    memory_search,
+    memory_add,
+    collect_news,
+    get_briefing,
+    add_monitor,
+    list_monitors,
+    remove_monitor,
+)

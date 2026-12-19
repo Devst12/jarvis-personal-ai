@@ -60,6 +60,18 @@ class TaskRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
 
 
+class Monitor(Base):
+    __tablename__ = "monitors"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    monitor_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target: Mapped[str] = mapped_column(String(2048), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    last_state: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    last_checked: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
 class Article(Base):
     __tablename__ = "articles"
 

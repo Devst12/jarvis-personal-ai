@@ -47,3 +47,8 @@
 - The scheduler preserves future persistent jobs, skips stale due jobs after recovery, and sends one startup summary notification. Added the `catch_up` database migration.
 - Tests simulate 10 hours offline, multiple missed intervals, interrupted runs, and an existing database schema; all 55 backend tests pass.
 - Real laptop sleep/restart recovery has not been tested; recovery behavior is verified with a simulated outage.
+
+- Phase 5 Step 5.3 complete: added persistent website, RSS keyword, and extracted-page change monitors; each monitor creates its own five-minute scheduled task.
+- Website alerts fire after two consecutive failures and once on recovery; RSS and page-change alerts are deduplicated. Only outages use high-priority alerts.
+- Registered add/list/remove monitor tools and `/monitor` plus `/monitors` Telegram commands. HTTP checks use 15-second timeouts, at most two retries, a 2 MB page limit, and a five-request concurrency cap.
+- Mocked tests cover outage/recovery transitions, page hashing, keyword deduplication, scheduling, and HTTP limits; all 64 backend tests pass. Live external monitoring was not run.

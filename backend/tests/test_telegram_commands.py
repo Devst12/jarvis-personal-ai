@@ -14,10 +14,10 @@ from app.agents import reporting
 from app.api import news as news_api
 from app.db import create_database_engine, init_db
 from app.memory import store as memory_store
-from app.models import Article, Conversation, MemoryItem, Report, Setting, Task
+from app.models import Article, Conversation, MemoryItem, Monitor, Report, Setting, Task
 from app.notify import telegram_commands as telegram_commands_module
 from app.notify.telegram_commands import TelegramCommands
-from app.tools import builtin, registry as registry_module
+from app.tools import builtin, monitor_tools, registry as registry_module
 from app.tools.registry import create_default_registry
 
 
@@ -33,6 +33,7 @@ def telegram_command_database(
         reporting,
         news_api,
         builtin,
+        monitor_tools,
         memory_store,
         registry_module,
     ):
@@ -199,3 +200,26 @@ def test_brief_news_and_tasks_commands(
     assert safe_reply.await_count == 2
     assert "AI development update" in safe_reply.await_args_list[0].args[2]
     assert "Daily briefing" in safe_reply.await_args_list[1].args[2]
+
+
+def test_monitor_commands_use_registered_monitor_tools(
+    telegram_command_database: sessionmaker[Session],
+) -> None:
+    commands, safe_reply, _ = _commands(registry=create_default_registry())
+    context = SimpleNamespace(bot=object())
+
+    async def run() -> None:
+        await commands.monitor_command(
+            _update("/monitor add website_up https://example.test"), context
+        )
+        await commands.monitors_command(_update("/monitors"), context)
+        await commands.monitor_command(_update("/monitor remove 1"), context)
+
+    asyncio.run(run())
+
+    assert safe_reply.await_count == 3
+    assert "Added monitor #1" in safe_reply.await_args_list[0].args[2]
+    assert "website_up" in safe_reply.await_args_list[1].args[2]
+    assert "Removed monitor #1" in safe_reply.await_args_list[2].args[2]
+    with telegram_command_database() as session:
+        assert session.scalar(select(Monitor)) is None

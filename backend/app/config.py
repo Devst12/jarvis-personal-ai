@@ -1,4 +1,8 @@
-﻿from pathlib import Path
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from weakref import WeakKeyDictionary
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -54,3 +58,20 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+_http_semaphores: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    WeakKeyDictionary()
+)
+
+
+@asynccontextmanager
+async def outbound_http_slot() -> AsyncIterator[None]:
+    """Limit concurrent monitor HTTP requests to five per running event loop."""
+    loop = asyncio.get_running_loop()
+    semaphore = _http_semaphores.get(loop)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(5)
+        _http_semaphores[loop] = semaphore
+    async with semaphore:
+        yield

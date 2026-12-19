@@ -81,11 +81,16 @@ class SchedulerEngine:
     def remove_task(self, task_id: int) -> None:
         self._remove_job(task_id)
 
+    def apply_monitor_task_change(self, action: str, task_id: int) -> None:
+        if action == "remove":
+            self.remove_task(task_id)
+        elif action == "reschedule":
+            self.reschedule_task(task_id)
+
     async def run_now(self, task_id: int) -> dict[str, Any]:
         result = await run_task(task_id)
         self._sync_next_run(f"{JOB_PREFIX}{task_id}")
-        if result.get("status") == "failed":
-            await self._notify_failure(result)
+        await self._handle_task_result(result)
         return result
 
     def _schedule(self, task: Task, preserve_future: bool = False) -> None:
@@ -183,8 +188,28 @@ class SchedulerEngine:
     def _job_finished(self, event: JobExecutionEvent) -> None:
         self._sync_next_run(event.job_id)
         result = event.retval
-        if isinstance(result, dict) and result.get("status") == "failed":
-            asyncio.get_running_loop().create_task(self._notify_failure(result))
+        if isinstance(result, dict):
+            asyncio.get_running_loop().create_task(self._handle_task_result(result))
+
+    async def _handle_task_result(self, result: dict[str, Any]) -> None:
+        if result.get("status") == "failed":
+            await self._notify_failure(result)
+            return
+        from app.notify.events import notify
+
+        for alert in result.get("notifications", []):
+            if not isinstance(alert, dict):
+                continue
+            priority = alert.get("priority")
+            if priority not in {"normal", "high"}:
+                continue
+            await notify(
+                "monitor_alert",
+                str(alert.get("title") or "JARVIS monitor alert"),
+                str(alert.get("body") or "A monitor reported a change."),
+                priority,
+                service=self._notification_service,
+            )
 
     async def _notify_failure(self, result: dict[str, Any]) -> None:
         from app.notify.events import notify

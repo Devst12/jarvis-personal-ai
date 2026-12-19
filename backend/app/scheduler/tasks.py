@@ -13,7 +13,8 @@ from app.models import Task, TaskRun
 logger = logging.getLogger(__name__)
 
 
-TaskRunner = Callable[[dict[str, Any]], Awaitable[str]]
+TaskResult = str | dict[str, Any]
+TaskRunner = Callable[[dict[str, Any]], Awaitable[TaskResult]]
 
 
 async def _run_daily_briefing(_params: dict[str, Any]) -> str:
@@ -41,16 +42,24 @@ async def _run_cleanup(_params: dict[str, Any]) -> str:
     return f"Cleared article bodies for {removed} old articles."
 
 
+async def _run_monitor(params: dict[str, Any]) -> dict[str, Any]:
+    from app.agents.monitor import check_monitor
+
+    result = await check_monitor(int(params["monitor_id"]))
+    return {"summary": result["summary"], "notifications": result["alerts"]}
+
+
 TASK_RUNNERS = MappingProxyType(
     {
         "daily_briefing": _run_daily_briefing,
         "collect_news": _run_collect_news,
         "cleanup": _run_cleanup,
+        "monitor": _run_monitor,
     }
 )
 
 
-async def _run_kind(kind: str, params: dict[str, Any]) -> str:
+async def _run_kind(kind: str, params: dict[str, Any]) -> TaskResult:
     runner = TASK_RUNNERS.get(kind)
     if runner is None:
         raise ValueError(f"Unsupported task kind: {kind}")
@@ -73,7 +82,13 @@ async def run_task(task_id: int, _schedule_spec: str | None = None) -> dict[str,
 
     logger.info("task run started: task_id=%d kind=%s", task_id, kind)
     try:
-        summary = await _run_kind(kind, params)
+        execution = await _run_kind(kind, params)
+        if isinstance(execution, dict):
+            summary = str(execution.get("summary") or "Task completed.")
+            notifications = execution.get("notifications", [])
+        else:
+            summary = execution
+            notifications = []
     except Exception as exc:
         error = traceback.format_exc()
         with SessionLocal() as session:
@@ -100,4 +115,9 @@ async def run_task(task_id: int, _schedule_spec: str | None = None) -> dict[str,
             run.result_summary = summary[:2000]
         session.commit()
     logger.info("task run completed: task_id=%d kind=%s", task_id, kind)
-    return {"status": "success", "task_id": task_id, "summary": summary}
+    return {
+        "status": "success",
+        "task_id": task_id,
+        "summary": summary,
+        "notifications": notifications,
+    }

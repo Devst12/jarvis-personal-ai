@@ -18,6 +18,7 @@ from app.permissions import permission_allows_automatic_run
 logger = logging.getLogger(__name__)
 ToolFunction = Callable[..., Any]
 ApprovalNotifier = Callable[[int, str, dict[str, Any]], Awaitable[None]]
+SchedulerChangeNotifier = Callable[[str, int], None]
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,7 @@ class ToolRegistry:
     ) -> None:
         self._definitions: dict[str, ToolDefinition] = {}
         self._approval_notifier = approval_notifier
+        self._scheduler_change_notifier: SchedulerChangeNotifier | None = None
         for function in functions:
             self.register_function(function)
 
@@ -75,6 +77,11 @@ class ToolRegistry:
         self, notifier: ApprovalNotifier | None
     ) -> None:
         self._approval_notifier = notifier
+
+    def set_scheduler_change_notifier(
+        self, notifier: SchedulerChangeNotifier | None
+    ) -> None:
+        self._scheduler_change_notifier = notifier
 
     def register_function(self, function: ToolFunction) -> None:
         definition = getattr(function, "__jarvis_tool_definition__", None)
@@ -144,7 +151,30 @@ class ToolRegistry:
             self._write_log(name, definition.level, validated_args, "denied", started_at)
             return self._result(False, "denied", error="Tool is not on the execute allowlist.")
 
-        return await self._execute(definition, validated_args, started_at)
+        result = await self._execute(definition, validated_args, started_at)
+        self._notify_scheduler_change(name, result.get("data"), result.get("ok"))
+        return result
+
+    def _notify_scheduler_change(
+        self, name: str, data: Any, succeeded: bool
+    ) -> None:
+        if not succeeded or self._scheduler_change_notifier is None:
+            return
+        if name not in {"add_monitor", "remove_monitor"} or not isinstance(data, dict):
+            return
+        try:
+            task_id = int(data.get("task_id", 0))
+        except (TypeError, ValueError):
+            return
+        if task_id > 0:
+            action = "remove" if name == "remove_monitor" else "reschedule"
+            try:
+                self._scheduler_change_notifier(action, task_id)
+            except Exception as exc:
+                logger.warning(
+                    "Scheduler update after monitor change failed (%s).",
+                    type(exc).__name__,
+                )
 
     async def approve(self, approval_id: int, actor: str) -> dict[str, Any]:
         expire_pending_approvals()

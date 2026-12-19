@@ -74,10 +74,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     _app.state.tool_registry.set_approval_notifier(
         telegram_bot.send_approval_request
     )
-    await telegram_bot.start()
     scheduler = SchedulerEngine(notification_service=telegram_bot)
-    await scheduler.start()
     _app.state.scheduler = scheduler
+    _app.state.tool_registry.set_scheduler_change_notifier(
+        scheduler.apply_monitor_task_change
+    )
+    await scheduler.start()
+    await telegram_bot.start()
     try:
         yield
     finally:

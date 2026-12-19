@@ -15,7 +15,7 @@ from app.scheduler.engine import SchedulerEngine
 from app.scheduler.schedules import parse_schedule
 
 router = APIRouter()
-TaskKind = Literal["collect_news", "daily_briefing", "cleanup"]
+TaskKind = Literal["collect_news", "daily_briefing", "cleanup", "monitor"]
 
 
 class TaskCreate(BaseModel):
@@ -112,7 +112,7 @@ async def create_task(
     scheduler: SchedulerEngine = Depends(get_scheduler),
 ) -> dict[str, object]:
     values = payload.model_dump()
-    if payload.kind == "cleanup" and "catch_up" not in payload.model_fields_set:
+    if payload.kind in {"cleanup", "monitor"} and "catch_up" not in payload.model_fields_set:
         values["catch_up"] = False
     with SessionLocal() as session:
         task = Task(**values)

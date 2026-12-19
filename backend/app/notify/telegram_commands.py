@@ -13,6 +13,7 @@ from app.agents.reporting import build_daily_briefing
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Conversation, Setting, Task
+from app.notify.telegram_monitor_commands import TelegramMonitorCommands
 from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -20,7 +21,7 @@ ReplyHandler = Callable[[Bot, int, str], Awaitable[None]]
 ChatHandler = Callable[[str, int], Awaitable[dict[str, Any]]]
 
 
-class TelegramCommands:
+class TelegramCommands(TelegramMonitorCommands):
     def __init__(
         self,
         send_safe_reply: ReplyHandler,
