@@ -1,4 +1,4 @@
-import secrets
+﻿import secrets
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from sqlalchemy import text
 
 from app.api.chat import router as chat_router
+from app.api.memory import router as memory_router
 from app.api.tools import router as tools_router
 from app.brain.llm import LLMClient
 from app.config import settings
@@ -49,6 +50,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="JARVIS API", version=APP_VERSION, lifespan=lifespan)
 api_router = APIRouter(prefix="/api", dependencies=[Depends(require_api_token)])
 api_router.include_router(chat_router)
+api_router.include_router(memory_router)
 api_router.include_router(tools_router)
 
 

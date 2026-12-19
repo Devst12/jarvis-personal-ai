@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 from sqlalchemy import Engine, URL, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
@@ -37,3 +37,7 @@ def init_db(target_engine: Engine | None = None) -> None:
     if "meta" not in message_columns:
         with database_engine.begin() as connection:
             connection.exec_driver_sql("ALTER TABLE messages ADD COLUMN meta JSON")
+
+    from app.memory.store import ensure_fts
+
+    ensure_fts(database_engine)

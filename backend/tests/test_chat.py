@@ -12,6 +12,7 @@ from app.api.chat import get_llm_client
 from app.config import settings
 from app.db import create_database_engine, init_db
 from app.main import app
+from app.memory import store
 from app.tools import builtin, registry as registry_module
 
 
@@ -23,6 +24,7 @@ def test_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[N
     monkeypatch.setattr(chat_api, "SessionLocal", factory)
     monkeypatch.setattr(registry_module, "SessionLocal", factory)
     monkeypatch.setattr(builtin, "SessionLocal", factory)
+    monkeypatch.setattr(store, "SessionLocal", factory)
     yield
     engine.dispose()
 
@@ -64,6 +66,17 @@ class ToolPlannerStub:
         return "The current local time is available."
 
 
+class MemoryAwareStub:
+    def __init__(self) -> None:
+        self.messages: list[dict[str, Any]] = []
+
+    async def chat(
+        self, messages: list[dict[str, Any]], temperature: float = 0.3
+    ) -> str:
+        self.messages = messages
+        return "You prefer Next.js."
+
+
 def test_chat_persists_and_uses_conversation_history(test_database: None) -> None:
     fake_llm = StubLLMClient()
     app.dependency_overrides[get_llm_client] = lambda: fake_llm
@@ -73,7 +86,10 @@ def test_chat_persists_and_uses_conversation_history(test_database: None) -> Non
             first = client.post(
                 "/api/chat",
                 headers=headers,
-                json={"message": "The code word for this conversation is cobalt.", "source": "api"},
+                json={
+                    "message": "The code word for this conversation is cobalt.",
+                    "source": "api",
+                },
             )
             assert first.status_code == 200
             conversation_id = first.json()["conversation_id"]
@@ -143,5 +159,31 @@ def test_chat_stores_plan_and_tool_results_in_message_meta(test_database: None) 
         assert stored_user_message["meta"]["plan"]["steps"][0]["tool"] == "current_time"
         tool_result = stored_user_message["meta"]["tool_results"][0]
         assert tool_result["result"]["status"] == "completed"
+    finally:
+        app.dependency_overrides.pop(get_llm_client, None)
+
+
+def test_chat_adds_only_matching_memory_to_prompt(test_database: None) -> None:
+    store.add(
+        "preference",
+        "Frontend framework",
+        "I prefer Next.js for dashboard projects.",
+        ["web"],
+    )
+    fake_llm = MemoryAwareStub()
+    app.dependency_overrides[get_llm_client] = lambda: fake_llm
+    headers = {"Authorization": f"Bearer {settings.api_token}"}
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/chat",
+                headers=headers,
+                json={"message": "What framework do I prefer?", "source": "api"},
+            )
+
+        assert response.status_code == 200
+        assert response.json()["reply"] == "You prefer Next.js."
+        assert "Relevant saved memories" in fake_llm.messages[0]["content"]
+        assert "Next.js" in fake_llm.messages[0]["content"]
     finally:
         app.dependency_overrides.pop(get_llm_client, None)

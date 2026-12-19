@@ -1,10 +1,13 @@
 ﻿from datetime import datetime
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import settings
 from app.db import SessionLocal
+from app.memory.store import add as add_memory
+from app.memory.store import search as search_memory
 from app.models import MemoryItem
 from app.tools.registry import tool
 
@@ -18,6 +21,22 @@ class SaveNoteArgs(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=10_000)
+
+
+class MemorySearchArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class MemoryAddArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["preference", "project", "decision", "research", "note"]
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=10_000)
+    tags: list[str] = Field(default_factory=list, max_length=20)
 
 
 @tool(
@@ -44,4 +63,34 @@ def save_note(args: SaveNoteArgs) -> dict[str, int | str]:
         return {"id": note.id, "title": note.title}
 
 
-BUILTIN_TOOLS = (current_time, save_note)
+@tool(
+    name="memory_search",
+    description="Search saved JARVIS memories by keyword.",
+    level=1,
+    schema=MemorySearchArgs,
+)
+def memory_search(args: MemorySearchArgs) -> list[dict[str, object]]:
+    return [
+        {
+            "id": item.id,
+            "kind": item.kind,
+            "title": item.title,
+            "content": item.content,
+            "tags": item.tags,
+        }
+        for item in search_memory(args.query, args.limit)
+    ]
+
+
+@tool(
+    name="memory_add",
+    description="Save a fact, preference, project detail, decision, or research note when explicitly asked.",
+    level=2,
+    schema=MemoryAddArgs,
+)
+def memory_add(args: MemoryAddArgs) -> dict[str, int | str]:
+    item = add_memory(args.kind, args.title, args.content, args.tags)
+    return {"id": item.id, "kind": item.kind, "title": item.title}
+
+
+BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add)
