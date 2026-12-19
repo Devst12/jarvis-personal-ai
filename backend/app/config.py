@@ -1,0 +1,52 @@
+﻿from pathlib import Path
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    data_dir: Path = PROJECT_ROOT / "data"
+    db_path: Path | None = None
+    log_level: str = "INFO"
+    api_token: str = Field(min_length=1)
+    timezone: str = "Asia/Kathmandu"
+    llm_base_url: str | None = None
+    llm_api_key: str | None = None
+    llm_model_fast: str | None = None
+    llm_model_smart: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_allowed_chat_id: str | None = None
+    github_token: str | None = None
+
+    @model_validator(mode="after")
+    def prepare_paths(self) -> "Settings":
+        self.data_dir = self.data_dir.expanduser()
+        if not self.data_dir.is_absolute():
+            self.data_dir = PROJECT_ROOT / self.data_dir
+        if self.db_path is None:
+            self.db_path = self.data_dir / "jarvis.db"
+        else:
+            self.db_path = self.db_path.expanduser()
+            if not self.db_path.is_absolute():
+                self.db_path = PROJECT_ROOT / self.db_path
+        for directory in (
+            self.data_dir,
+            self.data_dir / "logs",
+            self.data_dir / "reports",
+            self.data_dir / "backups",
+        ):
+            directory.mkdir(parents=True, exist_ok=True)
+        return self
+
+
+settings = Settings()
