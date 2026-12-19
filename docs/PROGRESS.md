@@ -1,7 +1,7 @@
-﻿# JARVIS build progress
+# JARVIS build progress
 
-- Phase 1 complete: local backend, SQLite database, health check, token protection, and launcher verified.
-- Phase 2, Step 2.1 complete: shared OpenAI-compatible provider layer with rate handling, retries, and usage logging.
-- Phase 2, Step 2.2 complete: authenticated chat, persistent conversations, history endpoints, and bounded prompt history.
-- `POST /api/chat` passed a live two-turn memory check; all nine backend tests pass.
-- Known gap: tool calls are not available until Step 2.3.
+- Phase 1 complete; Phase 2 Steps 2.1 and 2.2 complete with a live Groq chat check and persistent conversations.
+- Phase 2, Step 2.3 complete: permission-aware registry, tool logging, built-in clock and note tools, and approval endpoints.
+- Start with `scripts\start.ps1`; use the bearer token from `.env` for protected `/api` routes.
+- Added `tzdata` because Windows does not include the IANA timezone database required by `current_time`.
+- Known gap: the chat planner does not call registered tools until Step 2.4.

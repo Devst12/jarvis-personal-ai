@@ -8,10 +8,12 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from sqlalchemy import text
 
 from app.api.chat import router as chat_router
+from app.api.tools import router as tools_router
 from app.brain.llm import LLMClient
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
+from app.tools.registry import create_default_registry
 
 APP_VERSION = "0.1.0"
 _STARTED_AT = time.monotonic()
@@ -40,12 +42,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.data_dir / "logs" / "jarvis.log", settings.log_level)
     init_db()
     _app.state.llm_client = LLMClient()
+    _app.state.tool_registry = create_default_registry()
     yield
 
 
 app = FastAPI(title="JARVIS API", version=APP_VERSION, lifespan=lifespan)
 api_router = APIRouter(prefix="/api", dependencies=[Depends(require_api_token)])
 api_router.include_router(chat_router)
+api_router.include_router(tools_router)
 
 
 @app.get("/health")
