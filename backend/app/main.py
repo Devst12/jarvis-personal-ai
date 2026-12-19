@@ -1,4 +1,4 @@
-﻿import secrets
+import secrets
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from sqlalchemy import text
 
+from app.api.chat import router as chat_router
+from app.brain.llm import LLMClient
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
@@ -37,11 +39,13 @@ async def require_api_token(
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.data_dir / "logs" / "jarvis.log", settings.log_level)
     init_db()
+    _app.state.llm_client = LLMClient()
     yield
 
 
 app = FastAPI(title="JARVIS API", version=APP_VERSION, lifespan=lifespan)
 api_router = APIRouter(prefix="/api", dependencies=[Depends(require_api_token)])
+api_router.include_router(chat_router)
 
 
 @app.get("/health")
