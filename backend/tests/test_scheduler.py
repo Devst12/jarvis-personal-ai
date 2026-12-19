@@ -68,6 +68,36 @@ def test_parse_cron_and_interval_schedules() -> None:
         parse_schedule("interval: hours=0", zone)
 
 
+def test_scheduled_research_forwards_topic_depth_and_previous_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.agents import research as research_agent
+
+    seen: dict[str, Any] = {}
+
+    async def fake_research(
+        topic: str, depth: str, previous_report_id: int | None = None
+    ) -> dict[str, Any]:
+        seen.update(
+            topic=topic, depth=depth, previous_report_id=previous_report_id
+        )
+        return {"status": "completed", "report_id": 8}
+
+    monkeypatch.setattr(research_agent, "run_research", fake_research)
+    result = asyncio.run(
+        task_runner._run_research(
+            {"topic": "Weekly research", "depth": "deep", "previous_report_id": 4}
+        )
+    )
+
+    assert seen == {
+        "topic": "Weekly research",
+        "depth": "deep",
+        "previous_report_id": 4,
+    }
+    assert result["notifications"] == [{"research_report_id": 8}]
+
+
 def test_task_crud_reschedules_and_run_history_is_persisted(
     scheduler_client: tuple[TestClient, sessionmaker[Session]],
     monkeypatch: pytest.MonkeyPatch,
@@ -139,6 +169,29 @@ def test_task_crud_reschedules_and_run_history_is_persisted(
 
     deleted = client.delete(f"/api/tasks/{task_id}")
     assert deleted.status_code == 204
+
+    research = client.post(
+        "/api/tasks",
+        json={
+            "name": "Weekly AI research",
+            "kind": "research",
+            "schedule": "cron: 0 8 * * 1",
+            "params": {"topic": "AI agent developments", "depth": "normal"},
+        },
+    )
+    assert research.status_code == 201
+    assert research.json()["kind"] == "research"
+    assert research.json()["catch_up"] is False
+    invalid_research = client.post(
+        "/api/tasks",
+        json={
+            "name": "Bad research",
+            "kind": "research",
+            "schedule": "cron: 0 8 * * 1",
+            "params": {"depth": "normal"},
+        },
+    )
+    assert invalid_research.status_code == 422
 
 
 @pytest.fixture

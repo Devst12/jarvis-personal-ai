@@ -63,3 +63,18 @@
 - DDGS search results are normalized to titles, URLs, and snippets. Page fetching uses httpx, checks public DNS destinations and redirects, caps downloads at 5 MB and extracted text at 15,000 characters, and caches extracted text for 24 hours.
 - Added `ddgs>=9.16,<10` for key-free multi-engine search; the package uses its bundled `primp` transport for search calls. Page requests remain on httpx.
 - Mocked tests cover provider errors, cache expiry, redirect SSRF checks, size limits, retries, and tool registration; all 82 backend tests pass. A live DDGS search returned results, and the canonical FastAPI lifespan page extracted 6,838 characters; another result site returned HTTP 403.
+
+- Phase 6 Step 6.2 complete: added a resumable, background research pipeline that plans questions, searches and fetches sources, checks quoted evidence, compares claims, and writes a linked report.
+- Research progress is persisted by stage; normal and deep runs enforce page and LLM call limits. Start research through the registered `start_research` tool with a topic and depth.
+- Mocked backend tests pass: 87 passed. The JARVIS task was restarted, `/health` is healthy, and `/api/tools` lists `start_research`.
+- Live LLM research was not run; provider behavior and source quality still need a live end-to-end check. Telegram polling starts successfully after restart.
+
+- Phase 6 Step 6.3 complete: research reports now include the required Markdown sections, numbered sources, access dates, optional comparisons, and follow-up questions; each is saved under `data/reports/` and indexed as a compact `research` memory.
+- Added `POST /api/research`, `GET /api/research/{id}`, and `GET /api/reports`; Telegram `/research <topic>` starts immediately, and completion sends a summary plus the report file.
+- Weekly research is available as a scheduled `research` task with `{topic, depth}` params. Continue a prior report with `previous_report_id` in the API/task or `--from <report_id>` in Telegram.
+- Mocked tests pass: 93 backend tests. Live LLM research and Telegram document delivery were not run end to end.
+
+- Phase 7 Step 7.1 complete: added a cached async GitHub REST client for repository search, details, latest releases, 30-day commit counts, open issue counts, README text, and license metadata.
+- Registered `github_search_repos`, `github_repo_info`, and `github_latest_release` as level 1 tools. `GITHUB_TOKEN` remains in `.env`; requests use bounded timeouts, two retries, max five concurrent calls, and graceful rate-limit handling.
+- Added a one-hour SQLite response cache scoped to the credential identity; no GitHub token is stored or logged. Mocked full backend tests pass: 100 passed.
+- Live GitHub API calls were not made; public and authenticated rate-limit behavior remains unverified against the live service.

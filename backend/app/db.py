@@ -93,6 +93,17 @@ def init_db(target_engine: Engine | None = None) -> None:
                 "WHERE expires_at IS NULL"
             )
 
+    research_job_columns = {
+        column["name"]
+        for column in inspect(database_engine).get_columns("research_jobs")
+    }
+    if "previous_report_id" not in research_job_columns:
+        with database_engine.begin() as connection:
+            connection.exec_driver_sql(
+                "ALTER TABLE research_jobs ADD COLUMN previous_report_id "
+                "INTEGER REFERENCES reports(id)"
+            )
+
     from app.memory.store import ensure_fts
 
     ensure_fts(database_engine)

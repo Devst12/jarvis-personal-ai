@@ -28,11 +28,13 @@ class TelegramCommands(TelegramMonitorCommands):
         send_plain_reply: ReplyHandler,
         chat_handler: ChatHandler | None,
         tool_registry: ToolRegistry | None,
+        research_runner: Any | None = None,
     ) -> None:
         self._send_safe_reply = send_safe_reply
         self._send_plain_reply = send_plain_reply
         self._chat_handler = chat_handler
         self._tool_registry = tool_registry
+        self._research_runner = research_runner
 
     async def text_message(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
@@ -71,6 +73,57 @@ class TelegramCommands(TelegramMonitorCommands):
             text = str(data["telegram_text"])
         text = _markdown_links_to_plain_urls(text)
         await self._send_plain_reply(context.bot, chat.id, text)
+
+    async def research_command(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ) -> None:
+        chat = update.effective_chat
+        message = update.effective_message
+        if chat is None or message is None:
+            return
+        if self._research_runner is None:
+            await self._send_safe_reply(context.bot, chat.id, "Research is unavailable.")
+            return
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) < 2 or not parts[1].strip():
+            await self._send_safe_reply(
+                context.bot,
+                chat.id,
+                "Usage: /research <topic> [--from <previous_report_id>].",
+            )
+            return
+        topic = parts[1].strip()
+        previous_report_id = None
+        previous_parts = topic.rsplit(maxsplit=2)
+        if len(previous_parts) == 3 and previous_parts[-2] == "--from":
+            try:
+                previous_report_id = int(previous_parts[-1])
+            except ValueError:
+                await self._send_safe_reply(
+                    context.bot, chat.id, "The previous report id must be a number."
+                )
+                return
+            topic = previous_parts[0].strip()
+        if not topic or len(topic) > 1000:
+            await self._send_safe_reply(context.bot, chat.id, "Please provide a topic under 1,000 characters.")
+            return
+        try:
+            result = self._research_runner.start(
+                topic, "normal", previous_report_id
+            )
+        except LookupError:
+            await self._send_safe_reply(
+                context.bot, chat.id, "Previous research report was not found."
+            )
+            return
+        except ValueError as exc:
+            await self._send_safe_reply(context.bot, chat.id, str(exc))
+            return
+        await self._send_safe_reply(
+            context.bot,
+            chat.id,
+            f"Started research job #{result['job_id']} ({result['status']}).",
+        )
 
     async def news_command(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE

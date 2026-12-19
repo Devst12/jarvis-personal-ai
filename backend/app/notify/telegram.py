@@ -18,8 +18,6 @@ from telegram.ext import (
     filters,
 )
 
-from app.config import settings
-from app.db import SessionLocal, engine
 from app.tools.registry import ToolRegistry
 from app.notify.events import notify
 
@@ -74,6 +72,7 @@ class TelegramBot:
         allowed_chat_id: str | None,
         chat_handler: TelegramChatHandler | None = None,
         tool_registry: ToolRegistry | None = None,
+        research_runner: Any | None = None,
     ) -> None:
         self._token = token.strip() if token else ""
         self._allowed_chat_id = allowed_chat_id.strip() if allowed_chat_id else ""
@@ -84,6 +83,7 @@ class TelegramBot:
         self._first_start_claimed = False
         self._chat_handler = chat_handler
         self._tool_registry = tool_registry
+        self._research_runner = research_runner
         from app.notify.telegram_notifications import TelegramNotifications
 
         self._notifications = TelegramNotifications(
@@ -149,6 +149,11 @@ class TelegramBot:
             approval_id, tool_name, arguments
         )
 
+    async def send_research_completion(self, report_id: int) -> None:
+        from app.notify.telegram_research import send_research_completion
+
+        await send_research_completion(self, report_id)
+
     def _build_application(self) -> Application[Any, Any, Any, Any, Any, Any]:
         application = (
             Application.builder()
@@ -176,8 +181,10 @@ class TelegramBot:
             self._send_plain_reply,
             self._chat_handler,
             self._tool_registry,
+            self._research_runner,
         )
         application.add_handler(CommandHandler("brief", commands.brief_command))
+        application.add_handler(CommandHandler("research", commands.research_command))
         application.add_handler(CommandHandler("news", commands.news_command))
         application.add_handler(CommandHandler("remember", commands.remember_command))
         application.add_handler(
@@ -254,6 +261,7 @@ class TelegramBot:
             chat.id,
             "Commands:\n/start ? start JARVIS\n/help ? show commands\n/status ? check service status\n"
             "/brief ? latest briefing\n/news <category> ? recent feed items\n"
+            "/research <topic> [--from <report_id>] ? sourced research\n"
             "/tasks ? scheduled tasks\n/monitor add <type> <target> ? add a monitor\n"
             "/monitors ? list monitors\n/monitor remove <id> ? remove a monitor\n"
             "/remember <text> ? save a note\n/search_memory <query> ? search memory\n/new ? new conversation",

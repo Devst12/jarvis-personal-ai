@@ -41,3 +41,15 @@ def test_ping_requires_valid_bearer_token() -> None:
     assert missing_token.status_code == 401
     assert valid_token.status_code == 200
     assert valid_token.json() == {"ok": True}
+
+
+def test_start_research_tool_is_registered_for_chat() -> None:
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/tools",
+            headers={"Authorization": f"Bearer {settings.api_token}"},
+        )
+
+    assert response.status_code == 200
+    tools = {item["name"]: item for item in response.json()}
+    assert tools["start_research"]["level"] == 2

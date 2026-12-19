@@ -119,6 +119,17 @@ class PageCache(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class GitHubCache(Base):
+    __tablename__ = "github_cache"
+
+    cache_key: Mapped[str] = mapped_column(String(2048), primary_key=True)
+    status_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[Any] = mapped_column(JSON, nullable=False)
+    link_header: Mapped[str | None] = mapped_column(Text)
+    cached_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class Report(Base):
     __tablename__ = "reports"
 
@@ -128,6 +139,31 @@ class Report(Base):
     body_markdown: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     meta: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class ResearchJob(Base):
+    __tablename__ = "research_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    depth: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="queued", nullable=False)
+    stage: Mapped[str] = mapped_column(String(64), default="queued", nullable=False)
+    progress: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    objective: Mapped[str | None] = mapped_column(Text)
+    sub_questions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    searches: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    claims: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    comparison: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    limit_notes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    pages_fetched: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    report_id: Mapped[int | None] = mapped_column(ForeignKey("reports.id"))
+    previous_report_id: Mapped[int | None] = mapped_column(ForeignKey("reports.id"))
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class MemoryItem(Base):

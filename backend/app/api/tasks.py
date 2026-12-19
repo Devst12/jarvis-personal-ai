@@ -15,7 +15,7 @@ from app.scheduler.engine import SchedulerEngine
 from app.scheduler.schedules import parse_schedule
 
 router = APIRouter()
-TaskKind = Literal["collect_news", "daily_briefing", "cleanup", "monitor"]
+TaskKind = Literal["collect_news", "daily_briefing", "cleanup", "monitor", "research"]
 
 
 class TaskCreate(BaseModel):
@@ -99,6 +99,25 @@ def _run_dict(run: TaskRun) -> dict[str, object]:
     }
 
 
+def _validate_task_params(kind: str, params: dict[str, Any]) -> None:
+    if kind != "research":
+        return
+    topic = params.get("topic")
+    depth = params.get("depth", "normal")
+    previous_report_id = params.get("previous_report_id")
+    if not isinstance(topic, str) or not topic.strip() or len(topic) > 1000:
+        raise HTTPException(
+            status_code=422,
+            detail="Research tasks need a topic with 1 to 1,000 characters.",
+        )
+    if depth not in {"normal", "deep"}:
+        raise HTTPException(status_code=422, detail="Research depth must be normal or deep.")
+    if previous_report_id is not None and (
+        not isinstance(previous_report_id, int) or previous_report_id < 1
+    ):
+        raise HTTPException(status_code=422, detail="previous_report_id must be positive.")
+
+
 @router.get("/tasks")
 def list_tasks() -> list[dict[str, object]]:
     with SessionLocal() as session:
@@ -112,7 +131,8 @@ async def create_task(
     scheduler: SchedulerEngine = Depends(get_scheduler),
 ) -> dict[str, object]:
     values = payload.model_dump()
-    if payload.kind in {"cleanup", "monitor"} and "catch_up" not in payload.model_fields_set:
+    _validate_task_params(payload.kind, payload.params)
+    if payload.kind in {"cleanup", "monitor", "research"} and "catch_up" not in payload.model_fields_set:
         values["catch_up"] = False
     with SessionLocal() as session:
         task = Task(**values)
@@ -140,6 +160,10 @@ async def update_task(
         task = session.get(Task, task_id)
         if task is None:
             raise HTTPException(status_code=404, detail="Task not found.")
+        _validate_task_params(
+            str(updates.get("kind", task.kind)),
+            dict(updates.get("params", task.params) or {}),
+        )
         for name, value in updates.items():
             setattr(task, name, value)
         session.commit()

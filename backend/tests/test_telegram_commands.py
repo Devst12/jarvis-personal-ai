@@ -53,14 +53,38 @@ def _commands(
     *,
     chat_handler: Any = None,
     registry: Any = None,
+    research_runner: Any = None,
 ) -> tuple[TelegramCommands, AsyncMock, AsyncMock]:
     safe_reply = AsyncMock()
     plain_reply = AsyncMock()
     return (
-        TelegramCommands(safe_reply, plain_reply, chat_handler, registry),
+        TelegramCommands(
+            safe_reply, plain_reply, chat_handler, registry, research_runner
+        ),
         safe_reply,
         plain_reply,
     )
+
+
+def test_research_command_starts_and_replies_with_job_id() -> None:
+    class Runner:
+        def __init__(self) -> None:
+            self.arguments: tuple[str, str, int | None] | None = None
+
+        def start(
+            self, topic: str, depth: str, previous_report_id: int | None = None
+        ) -> dict[str, int | str]:
+            self.arguments = (topic, depth, previous_report_id)
+            return {"job_id": 12, "status": "running"}
+
+    runner = Runner()
+    commands, safe_reply, _ = _commands(research_runner=runner)
+    context = SimpleNamespace(bot=object())
+    asyncio.run(commands.research_command(_update("/research new agents --from 4"), context))
+
+    assert runner.arguments == ("new agents", "normal", 4)
+    safe_reply.assert_awaited_once()
+    assert "#12" in safe_reply.await_args.args[2]
 
 
 def test_non_command_chat_uses_one_persistent_daily_conversation(

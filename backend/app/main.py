@@ -10,15 +10,18 @@ from sqlalchemy import text
 from app.api.chat import router as chat_router
 from app.api.memory import router as memory_router
 from app.api.news import router as news_router
+from app.api.research import router as research_router
 from app.api.tools import router as tools_router
 from app.api.tasks import router as tasks_router
 from app.brain.llm import LLMClient
+from app.agents.research_runner import ResearchRunner
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
 from app.notify.telegram import TelegramBot
 from app.scheduler.engine import SchedulerEngine
 from app.tools.registry import create_default_registry
+from app.tools.research_tools import make_start_research_tool
 
 APP_VERSION = "0.1.0"
 _STARTED_AT = time.monotonic()
@@ -48,6 +51,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     _app.state.llm_client = LLMClient()
     _app.state.tool_registry = create_default_registry()
+    research_runner = ResearchRunner(
+        _app.state.llm_client, _app.state.tool_registry
+    )
+    _app.state.research_runner = research_runner
+    _app.state.tool_registry.register_function(
+        make_start_research_tool(research_runner)
+    )
 
     async def telegram_chat_handler(
         message: str, conversation_id: int
@@ -69,7 +79,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         settings.telegram_allowed_chat_id,
         chat_handler=telegram_chat_handler,
         tool_registry=_app.state.tool_registry,
+        research_runner=research_runner,
     )
+    research_runner.set_completion_notifier(telegram_bot.send_research_completion)
     _app.state.telegram_bot = telegram_bot
     _app.state.tool_registry.set_approval_notifier(
         telegram_bot.send_approval_request
@@ -80,11 +92,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         scheduler.apply_monitor_task_change
     )
     await scheduler.start()
+    await research_runner.resume_pending()
     await telegram_bot.start()
     try:
         yield
     finally:
         scheduler.shutdown()
+        await research_runner.close()
         await telegram_bot.stop()
 
 
@@ -95,6 +109,7 @@ api_router.include_router(memory_router)
 api_router.include_router(news_router)
 api_router.include_router(tools_router)
 api_router.include_router(tasks_router)
+api_router.include_router(research_router)
 
 
 @app.get("/health")

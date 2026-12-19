@@ -49,12 +49,33 @@ async def _run_monitor(params: dict[str, Any]) -> dict[str, Any]:
     return {"summary": result["summary"], "notifications": result["alerts"]}
 
 
+async def _run_research(params: dict[str, Any]) -> dict[str, Any]:
+    from app.agents.research import run_research
+
+    result = await run_research(
+        str(params["topic"]),
+        str(params.get("depth", "normal")),
+        previous_report_id=(
+            int(params["previous_report_id"])
+            if params.get("previous_report_id") is not None
+            else None
+        ),
+    )
+    if result.get("status") != "completed":
+        raise RuntimeError(str(result.get("error") or "Research did not complete."))
+    return {
+        "summary": f"Research report {result['report_id']} completed.",
+        "notifications": [{"research_report_id": result["report_id"]}],
+    }
+
+
 TASK_RUNNERS = MappingProxyType(
     {
         "daily_briefing": _run_daily_briefing,
         "collect_news": _run_collect_news,
         "cleanup": _run_cleanup,
         "monitor": _run_monitor,
+        "research": _run_research,
     }
 )
 

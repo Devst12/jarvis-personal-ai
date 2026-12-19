@@ -200,6 +200,13 @@ class SchedulerEngine:
         for alert in result.get("notifications", []):
             if not isinstance(alert, dict):
                 continue
+            report_id = alert.get("research_report_id")
+            send_research = getattr(
+                self._notification_service, "send_research_completion", None
+            )
+            if isinstance(report_id, int) and callable(send_research):
+                await send_research(report_id)
+                continue
             priority = alert.get("priority")
             if priority not in {"normal", "high"}:
                 continue
