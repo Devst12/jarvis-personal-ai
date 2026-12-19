@@ -9,3 +9,4 @@ tzdata
 feedparser
 trafilatura
 pyyaml
+rapidfuzz

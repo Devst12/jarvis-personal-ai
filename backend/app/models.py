@@ -70,6 +70,11 @@ class Article(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     raw_summary: Mapped[str | None] = mapped_column(Text)
     content_hash: Mapped[str | None] = mapped_column(String(64))
+    body: Mapped[str | None] = mapped_column(Text)
+    duplicate_of: Mapped[int | None] = mapped_column(
+        ForeignKey("articles.id"), index=True
+    )
+    cluster_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

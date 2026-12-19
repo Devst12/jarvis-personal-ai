@@ -101,3 +101,95 @@ async def test_collect_sends_saved_etag_and_handles_not_modified(
     )
     assert result["feeds_failed"] == 0
     assert result["articles_added"] == 0
+
+
+@pytest.mark.asyncio
+async def test_collect_links_similar_titles_into_one_cluster(
+    news_database: sessionmaker[Session],
+) -> None:
+    now = datetime.now(timezone.utc)
+    first = FeedSpec("Source One", "ai_tech", "https://feeds.test/one")
+    second = FeedSpec("Source Two", "ai_tech", "https://feeds.test/two")
+    responses = {
+        "/one": _rss_item(
+            "OpenAI releases a major new model",
+            "https://news.test/openai-model?utm_source=feed-one",
+            now,
+        ),
+        "/two": _rss_item(
+            "OpenAI releases major new model",
+            "https://another.test/openai-release",
+            now,
+        ),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=_rss(responses[request.url.path]))
+
+    result = await news.collect(
+        feeds=[first, second],
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert result["articles_added"] == 2
+    assert result["duplicates_linked"] == 1
+    with news_database() as session:
+        articles = session.scalars(select(Article).order_by(Article.id)).all()
+        assert len(articles) == 2
+        assert articles[0].cluster_count == 2
+        assert articles[1].duplicate_of == articles[0].id
+
+
+def test_normalize_url_removes_tracking_fragment_and_trailing_slash() -> None:
+    assert news.normalize_url(
+        "HTTPS://Example.COM/story/?utm_source=rss&id=4#comments"
+    ) == "https://example.com/story?id=4"
+
+
+def test_cleanup_old_bodies_keeps_article_metadata(
+    news_database: sessionmaker[Session],
+) -> None:
+    old_date = datetime.now(timezone.utc) - timedelta(days=31)
+    with news_database() as session:
+        article = Article(
+            title="Retained title",
+            url="https://news.test/retained",
+            source="Test",
+            category="world",
+            summary="Retained summary",
+            body="Old full article text",
+            fetched_at=old_date,
+            cluster_count=1,
+            meta={},
+        )
+        session.add(article)
+        session.commit()
+
+    assert news.cleanup_old_bodies() == 1
+    with news_database() as session:
+        article = session.scalar(select(Article))
+        assert article is not None
+        assert article.body is None
+        assert article.title == "Retained title"
+        assert article.url == "https://news.test/retained"
+        assert article.summary == "Retained summary"
+
+@pytest.mark.asyncio
+async def test_second_collection_reports_existing_article_as_skipped_duplicate(
+    news_database: sessionmaker[Session],
+) -> None:
+    now = datetime.now(timezone.utc)
+    feed = FeedSpec("Repeat Source", "world", "https://feeds.test/repeat")
+    body = _rss_item("Repeated news story", "https://news.test/repeated", now)
+    transport = httpx.MockTransport(
+        lambda _request: httpx.Response(200, content=_rss(body))
+    )
+
+    first_run = await news.collect(feeds=[feed], transport=transport)
+    second_run = await news.collect(feeds=[feed], transport=transport)
+
+    assert first_run["articles_added"] == 1
+    assert second_run["articles_added"] == 0
+    assert second_run["duplicates_skipped"] == 1
+    with news_database() as session:
+        assert len(session.scalars(select(Article)).all()) == 1

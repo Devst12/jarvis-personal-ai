@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 from sqlalchemy import Engine, URL, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
@@ -47,6 +47,9 @@ def init_db(target_engine: Engine | None = None) -> None:
         "published_at": "DATETIME",
         "raw_summary": "TEXT",
         "content_hash": "VARCHAR(64)",
+        "body": "TEXT",
+        "duplicate_of": "INTEGER REFERENCES articles(id)",
+        "cluster_count": "INTEGER NOT NULL DEFAULT 1",
         "fetched_at": "DATETIME",
     }
     with database_engine.begin() as connection:
@@ -55,6 +58,10 @@ def init_db(target_engine: Engine | None = None) -> None:
                 connection.exec_driver_sql(
                     f"ALTER TABLE articles ADD COLUMN {column_name} {column_type}"
                 )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_articles_duplicate_of "
+            "ON articles (duplicate_of)"
+        )
         connection.exec_driver_sql(
             "UPDATE articles SET fetched_at = created_at WHERE fetched_at IS NULL"
         )
