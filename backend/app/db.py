@@ -31,12 +31,33 @@ SessionLocal = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
 def init_db(target_engine: Engine | None = None) -> None:
     database_engine = target_engine or engine
     Base.metadata.create_all(database_engine)
+
     message_columns = {
         column["name"] for column in inspect(database_engine).get_columns("messages")
     }
     if "meta" not in message_columns:
         with database_engine.begin() as connection:
             connection.exec_driver_sql("ALTER TABLE messages ADD COLUMN meta JSON")
+
+    article_columns = {
+        column["name"] for column in inspect(database_engine).get_columns("articles")
+    }
+    migrations = {
+        "category": "VARCHAR(64) NOT NULL DEFAULT 'unknown'",
+        "published_at": "DATETIME",
+        "raw_summary": "TEXT",
+        "content_hash": "VARCHAR(64)",
+        "fetched_at": "DATETIME",
+    }
+    with database_engine.begin() as connection:
+        for column_name, column_type in migrations.items():
+            if column_name not in article_columns:
+                connection.exec_driver_sql(
+                    f"ALTER TABLE articles ADD COLUMN {column_name} {column_type}"
+                )
+        connection.exec_driver_sql(
+            "UPDATE articles SET fetched_at = created_at WHERE fetched_at IS NULL"
+        )
 
     from app.memory.store import ensure_fts
 

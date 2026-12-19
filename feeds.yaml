@@ -1,0 +1,107 @@
+﻿feeds:
+  - name: OpenAI News
+    category: ai_tech
+    url: https://openai.com/news/rss.xml
+    weight: 1.0
+    enabled: true
+  - name: Google AI Blog
+    category: ai_tech
+    url: https://blog.google/technology/ai/rss/
+    weight: 1.0
+    enabled: true
+  - name: MIT Technology Review AI
+    category: ai_tech
+    url: https://www.technologyreview.com/topic/artificial-intelligence/feed/
+    weight: 0.9
+    enabled: true
+  - name: GitHub Blog
+    category: programming_oss
+    url: https://github.blog/feed/
+    weight: 1.0
+    enabled: true
+  - name: Hacker News
+    category: programming_oss
+    url: https://hnrss.org/frontpage
+    weight: 0.8
+    enabled: true
+  - name: Python Insider
+    category: programming_oss
+    url: https://blog.python.org/feeds/posts/default?alt=rss
+    weight: 1.0
+    enabled: true
+  - name: BBC World
+    category: world
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+    weight: 1.0
+    enabled: true
+  - name: The Guardian World
+    category: world
+    url: https://www.theguardian.com/world/rss
+    weight: 0.9
+    enabled: true
+  - name: France 24
+    category: world
+    url: https://www.france24.com/en/rss
+    weight: 0.9
+    enabled: true
+  - name: BleepingComputer
+    category: cybersecurity
+    url: https://www.bleepingcomputer.com/feed/
+    weight: 1.0
+    enabled: true
+  - name: Krebs on Security
+    category: cybersecurity
+    url: https://krebsonsecurity.com/feed/
+    weight: 1.0
+    enabled: true
+  - name: The Hacker News
+    category: cybersecurity
+    url: https://feeds.feedburner.com/TheHackersNews
+    weight: 0.9
+    enabled: true
+  - name: The Kathmandu Post
+    category: nepal
+    url: https://kathmandupost.com/rss
+    weight: 1.0
+    enabled: true
+  - name: Onlinekhabar English
+    category: nepal
+    url: https://english.onlinekhabar.com/feed
+    weight: 0.9
+    enabled: true
+  - name: Nepal News English
+    category: nepal
+    url: https://english.nepalnews.com/feed/
+    weight: 0.9
+    enabled: true
+  - name: NASA News Releases
+    category: science_space
+    url: https://www.nasa.gov/news-release/feed/
+    weight: 1.0
+    enabled: true
+  - name: ScienceDaily Space
+    category: science_space
+    url: https://www.sciencedaily.com/rss/space_time.xml
+    weight: 0.9
+    enabled: true
+  - name: Phys.org Space Exploration
+    category: science_space
+    url: https://phys.org/rss-feed/space-news/space-exploration/
+    weight: 0.9
+    enabled: true
+  - name: TechCrunch
+    category: business
+    url: https://techcrunch.com/feed/
+    weight: 0.9
+    enabled: true
+  - name: BBC Business
+    category: business
+    url: https://feeds.bbci.co.uk/news/business/rss.xml
+    weight: 1.0
+    enabled: true
+  - name: CNBC Business
+    category: business
+    url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+    weight: 0.9
+    enabled: true
+

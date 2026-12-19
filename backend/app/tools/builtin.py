@@ -93,4 +93,16 @@ def memory_add(args: MemoryAddArgs) -> dict[str, int | str]:
     return {"id": item.id, "kind": item.kind, "title": item.title}
 
 
-BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add)
+@tool(
+    name="collect_news",
+    description="Collect recent articles from the configured RSS feeds.",
+    level=2,
+    schema=EmptyArgs,
+)
+async def collect_news(_args: EmptyArgs) -> dict[str, object]:
+    from app.agents.news import collect
+
+    return await collect()
+
+
+BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add, collect_news)

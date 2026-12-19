@@ -6,3 +6,6 @@ httpx
 pytest
 pytest-asyncio
 tzdata
+feedparser
+trafilatura
+pyyaml
