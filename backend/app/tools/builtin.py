@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -107,4 +107,16 @@ async def collect_news(_args: EmptyArgs) -> dict[str, object]:
     return result
 
 
-BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add, collect_news)
+@tool(
+    name="get_briefing",
+    description="Read the latest saved JARVIS daily news briefing.",
+    level=1,
+    schema=EmptyArgs,
+)
+def get_briefing(_args: EmptyArgs) -> dict[str, object] | str:
+    from app.agents.reporting import get_latest_briefing
+
+    return get_latest_briefing() or "No daily briefing has been created yet."
+
+
+BUILTIN_TOOLS = (current_time, save_note, memory_search, memory_add, collect_news, get_briefing)

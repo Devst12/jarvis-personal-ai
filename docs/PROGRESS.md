@@ -18,3 +18,7 @@
 - Summaries include a 1-5 importance and reason; provider or JSON failures retain a feed-summary fallback. Full article text is fetched with httpx and trafilatura only for importance 4-5.
 - Run `.venv\Scripts\python.exe scripts\collect_news.py` to collect, score, summarize, and fetch selected article text; no dependency was added in this step.
 - Mocked tests cover valid and invalid model responses plus high-importance page extraction. Live run scored 70 articles, used 20 fallbacks, and extracted 22 article bodies; provider errors remain a known gap.
+- Phase 3 Step 3.4 complete: added daily Markdown briefings with top-three and category sections, publication dates, source links, and collection stats; files are saved under `data/reports/`.
+- Added authenticated collection, news search, and briefing run/list/detail endpoints; registered the read-only `get_briefing` tool.
+- Run collection with `.venv\Scripts\python.exe scripts\collect_news.py`; build a briefing with `POST /api/briefings/run` or read the latest with `get_briefing`.
+- Mocked API tests pass. The live briefing saved 356 article stats and a 3,456-character Telegram version for 2026-12-19; full suite: 31 passed.

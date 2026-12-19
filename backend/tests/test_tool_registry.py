@@ -120,6 +120,8 @@ def test_default_tools_include_clock_and_persist_notes(
     definitions = {item["name"]: item for item in registry.list_tools()}
     assert definitions["current_time"]["level"] == 1
     assert definitions["save_note"]["level"] == 2
+    assert definitions["collect_news"]["level"] == 2
+    assert definitions["get_briefing"]["level"] == 1
 
     current_time = asyncio.run(registry.run_tool("current_time", {}, actor="test_user"))
     saved = asyncio.run(
