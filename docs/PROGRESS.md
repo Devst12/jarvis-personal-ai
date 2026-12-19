@@ -52,3 +52,9 @@
 - Website alerts fire after two consecutive failures and once on recovery; RSS and page-change alerts are deduplicated. Only outages use high-priority alerts.
 - Registered add/list/remove monitor tools and `/monitor` plus `/monitors` Telegram commands. HTTP checks use 15-second timeouts, at most two retries, a 2 MB page limit, and a five-request concurrency cap.
 - Mocked tests cover outage/recovery transitions, page hashing, keyword deduplication, scheduling, and HTTP limits; all 64 backend tests pass. Live external monitoring was not run.
+
+- Phase 5 Step 5.4 complete: added a hidden Windows launcher and installed the per-user `JARVIS` logon task with three one-minute retries and battery operation enabled.
+- Added `scripts\backup.ps1`, which uses SQLite's online backup API, verifies integrity, and retains the newest 14 backups; one live backup was created successfully.
+- README now documents autostart, backups, and disabling sleep while plugged in. Run `scripts\install_autostart.ps1`, `scripts\backup.ps1`, and `scripts\uninstall_autostart.ps1` as needed.
+- Suppressed HTTPX info logs so credential-bearing Telegram URLs are not written to logs; existing credential-shaped log entries were redacted.
+- The scheduled task was started and `/health` passed; all 68 backend tests pass. A full Windows reboot and forced-failure retry remain untested.

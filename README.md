@@ -25,4 +25,14 @@ pytest
 Set-Location ..
 ```
 
-The backend API and database setup instructions will be added in their respective build steps.
+## Start JARVIS
+
+Run `scripts\start.ps1` to start the backend in the current PowerShell window. The API listens only on `127.0.0.1:8000`.
+
+To start JARVIS hidden at each Windows logon, run `scripts\install_autostart.ps1` from PowerShell. Task Scheduler starts the backend with the project virtual environment and retries a failed start three times, one minute apart. Use `scripts\uninstall_autostart.ps1` to remove the logon task; this does not stop a running backend. Logs are written to `data\logs\jarvis.log` and rotated launcher output files.
+
+JARVIS can run scheduled jobs only while the laptop is awake and connected. In **Settings > System > Power & battery > Screen and sleep**, set the plugged-in sleep timeout to **Never**. The display can still turn off; the laptop itself must stay awake.
+
+## Database backups
+
+Run `scripts\backup.ps1` to create a consistent SQLite backup in `data\backups`. It uses SQLite's online backup API, checks the backup integrity, and keeps the newest 14 copies. Backups remain on this laptop, so copy them elsewhere periodically if you need protection from disk loss.

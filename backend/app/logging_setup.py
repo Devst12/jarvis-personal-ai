@@ -21,3 +21,4 @@ def configure_logging(log_path: Path, log_level: str) -> None:
     root_logger.handlers.clear()
     root_logger.addHandler(file_handler)
     root_logger.addHandler(console_handler)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
