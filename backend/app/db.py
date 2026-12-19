@@ -1,6 +1,6 @@
-﻿from pathlib import Path
+from pathlib import Path
 
-from sqlalchemy import Engine, URL, create_engine, event
+from sqlalchemy import Engine, URL, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
@@ -29,4 +29,11 @@ SessionLocal = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
 
 
 def init_db(target_engine: Engine | None = None) -> None:
-    Base.metadata.create_all(target_engine or engine)
+    database_engine = target_engine or engine
+    Base.metadata.create_all(database_engine)
+    message_columns = {
+        column["name"] for column in inspect(database_engine).get_columns("messages")
+    }
+    if "meta" not in message_columns:
+        with database_engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE messages ADD COLUMN meta JSON")

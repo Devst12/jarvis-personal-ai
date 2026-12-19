@@ -8,9 +8,11 @@ from sqlalchemy import func, select
 
 from app.brain.chat import build_chat_messages
 from app.brain.llm import LLMClient, LLMConfigurationError, LLMProviderError
+from app.brain.planner import PlannerError, plan_and_execute, request_may_need_tools
 from app.config import PROJECT_ROOT
 from app.db import SessionLocal
 from app.models import Conversation, Message
+from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -26,6 +28,10 @@ def get_llm_client(request: Request) -> LLMClient:
     return request.app.state.llm_client
 
 
+def get_tool_registry(request: Request) -> ToolRegistry:
+    return request.app.state.tool_registry
+
+
 def _system_prompt() -> str:
     prompt_path = PROJECT_ROOT / "backend" / "app" / "brain" / "prompts" / "system.md"
     return prompt_path.read_text(encoding="utf-8").strip()
@@ -35,6 +41,7 @@ def _system_prompt() -> str:
 async def chat(
     payload: ChatRequest,
     llm_client: LLMClient = Depends(get_llm_client),
+    registry: ToolRegistry = Depends(get_tool_registry),
 ) -> dict[str, int | str]:
     with SessionLocal() as session:
         if payload.conversation_id is None:
@@ -47,14 +54,14 @@ async def chat(
                 raise HTTPException(status_code=404, detail="Conversation not found")
 
         conversation_id = conversation.id
-        session.add(
-            Message(
-                conversation_id=conversation_id,
-                role="user",
-                content=payload.message,
-            )
+        user_message = Message(
+            conversation_id=conversation_id,
+            role="user",
+            content=payload.message,
         )
+        session.add(user_message)
         session.commit()
+        user_message_id = user_message.id
 
         history = list(
             session.scalars(
@@ -68,12 +75,33 @@ async def chat(
         prompt_messages = build_chat_messages(_system_prompt(), history)
 
     try:
-        reply = await llm_client.chat(prompt_messages, temperature=0.3)
+        if request_may_need_tools(payload.message):
+            execution = await plan_and_execute(
+                prompt_messages,
+                llm_client,
+                registry,
+                actor="local_user",
+            )
+            reply = execution.reply
+            response_meta = execution.metadata
+        else:
+            reply = await llm_client.chat(prompt_messages, temperature=0.3)
+            response_meta = None
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PlannerError as exc:
+        logger.warning("Tool planning failed: %s", exc)
+        raise HTTPException(status_code=502, detail="The request could not be planned") from exc
     except LLMProviderError as exc:
         logger.warning("LLM chat request failed: %s", exc)
         raise HTTPException(status_code=502, detail="The AI provider could not complete the request") from exc
+
+    if response_meta is not None:
+        with SessionLocal() as session:
+            stored_user_message = session.get(Message, user_message_id)
+            if stored_user_message is not None:
+                stored_user_message.meta = response_meta
+                session.commit()
 
     with SessionLocal() as session:
         session.add(
@@ -128,6 +156,7 @@ def get_conversation(conversation_id: int) -> dict[str, object]:
                     "role": message.role,
                     "content": message.content,
                     "created_at": message.created_at,
+                    "meta": message.meta,
                 }
                 for message in messages
             ],

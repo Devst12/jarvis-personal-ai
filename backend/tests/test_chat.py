@@ -1,19 +1,18 @@
+﻿import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api import chat as chat_api
-from app.db import create_database_engine, init_db
-
-from fastapi.testclient import TestClient
-
-from app.config import settings
-from app.main import app
 from app.api.chat import get_llm_client
-
+from app.config import settings
+from app.db import create_database_engine, init_db
+from app.main import app
+from app.tools import builtin, registry as registry_module
 
 
 @pytest.fixture
@@ -22,8 +21,12 @@ def test_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[N
     init_db(engine)
     factory = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
     monkeypatch.setattr(chat_api, "SessionLocal", factory)
+    monkeypatch.setattr(registry_module, "SessionLocal", factory)
+    monkeypatch.setattr(builtin, "SessionLocal", factory)
     yield
     engine.dispose()
+
+
 class StubLLMClient:
     def __init__(self) -> None:
         self.calls: list[list[dict[str, Any]]] = []
@@ -39,6 +42,28 @@ class StubLLMClient:
         return "I will remember that."
 
 
+class ToolPlannerStub:
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        model: str | None = None,
+        temperature: float = 0.3,
+        json_mode: bool = False,
+    ) -> str:
+        if json_mode:
+            return json.dumps(
+                {
+                    "goal": "Get the current time.",
+                    "steps": [
+                        {"tool": "current_time", "args": {}, "purpose": "Read local time."}
+                    ],
+                    "needs_clarification": False,
+                    "question": None,
+                }
+            )
+        return "The current local time is available."
+
+
 def test_chat_persists_and_uses_conversation_history(test_database: None) -> None:
     fake_llm = StubLLMClient()
     app.dependency_overrides[get_llm_client] = lambda: fake_llm
@@ -48,7 +73,7 @@ def test_chat_persists_and_uses_conversation_history(test_database: None) -> Non
             first = client.post(
                 "/api/chat",
                 headers=headers,
-                json={"message": "Remember the code word is cobalt.", "source": "api"},
+                json={"message": "The code word for this conversation is cobalt.", "source": "api"},
             )
             assert first.status_code == 200
             conversation_id = first.json()["conversation_id"]
@@ -96,3 +121,27 @@ def test_chat_rejects_unknown_conversation(test_database: None) -> None:
         )
 
     assert response.status_code == 404
+
+
+def test_chat_stores_plan_and_tool_results_in_message_meta(test_database: None) -> None:
+    app.dependency_overrides[get_llm_client] = lambda: ToolPlannerStub()
+    headers = {"Authorization": f"Bearer {settings.api_token}"}
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/chat",
+                headers=headers,
+                json={"message": "What time is it?", "source": "api"},
+            )
+            assert response.status_code == 200
+            conversation_id = response.json()["conversation_id"]
+            detail = client.get(
+                f"/api/conversations/{conversation_id}", headers=headers
+            )
+
+        stored_user_message = detail.json()["messages"][0]
+        assert stored_user_message["meta"]["plan"]["steps"][0]["tool"] == "current_time"
+        tool_result = stored_user_message["meta"]["tool_results"][0]
+        assert tool_result["result"]["status"] == "completed"
+    finally:
+        app.dependency_overrides.pop(get_llm_client, None)
