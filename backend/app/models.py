@@ -109,6 +109,16 @@ class FeedState(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
 
 
+class PageCache(Base):
+    __tablename__ = "page_cache"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class Report(Base):
     __tablename__ = "reports"
 

@@ -58,3 +58,8 @@
 - README now documents autostart, backups, and disabling sleep while plugged in. Run `scripts\install_autostart.ps1`, `scripts\backup.ps1`, and `scripts\uninstall_autostart.ps1` as needed.
 - Suppressed HTTPX info logs so credential-bearing Telegram URLs are not written to logs; existing credential-shaped log entries were redacted.
 - The scheduled task was started and `/health` passed; all 68 backend tests pass. A full Windows reboot and forced-failure retry remain untested.
+
+- Phase 6 Step 6.1 complete: registered `web_search` behind a replaceable search provider and `fetch_page` as read-only tools.
+- DDGS search results are normalized to titles, URLs, and snippets. Page fetching uses httpx, checks public DNS destinations and redirects, caps downloads at 5 MB and extracted text at 15,000 characters, and caches extracted text for 24 hours.
+- Added `ddgs>=9.16,<10` for key-free multi-engine search; the package uses its bundled `primp` transport for search calls. Page requests remain on httpx.
+- Mocked tests cover provider errors, cache expiry, redirect SSRF checks, size limits, retries, and tool registration; all 82 backend tests pass. A live DDGS search returned results, and the canonical FastAPI lifespan page extracted 6,838 characters; another result site returned HTTP 403.

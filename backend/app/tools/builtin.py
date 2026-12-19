@@ -120,6 +120,7 @@ def get_briefing(_args: EmptyArgs) -> dict[str, object] | str:
 
 
 from app.tools.monitor_tools import add_monitor, list_monitors, remove_monitor
+from app.tools.web import fetch_page, web_search
 
 
 BUILTIN_TOOLS = (
@@ -132,4 +133,6 @@ BUILTIN_TOOLS = (
     add_monitor,
     list_monitors,
     remove_monitor,
+    web_search,
+    fetch_page,
 )

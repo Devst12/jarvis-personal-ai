@@ -12,3 +12,4 @@ pyyaml
 rapidfuzz
 python-telegram-bot>=22,<23
 apscheduler>=3.10,<4
+ddgs>=9.16,<10

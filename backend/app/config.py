@@ -63,6 +63,9 @@ settings = Settings()
 _http_semaphores: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
     WeakKeyDictionary()
 )
+_search_semaphores: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    WeakKeyDictionary()
+)
 
 
 @asynccontextmanager
@@ -73,5 +76,17 @@ async def outbound_http_slot() -> AsyncIterator[None]:
     if semaphore is None:
         semaphore = asyncio.Semaphore(5)
         _http_semaphores[loop] = semaphore
+    async with semaphore:
+        yield
+
+
+@asynccontextmanager
+async def outbound_search_slot() -> AsyncIterator[None]:
+    """Keep DDGS's two-engine calls within four concurrent requests total."""
+    loop = asyncio.get_running_loop()
+    semaphore = _search_semaphores.get(loop)
+    if semaphore is None:
+        semaphore = asyncio.Semaphore(2)
+        _search_semaphores[loop] = semaphore
     async with semaphore:
         yield
