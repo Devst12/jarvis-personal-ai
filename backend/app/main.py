@@ -16,6 +16,7 @@ from app.api.tools import router as tools_router
 from app.api.tasks import router as tasks_router
 from app.api.dashboard import router as dashboard_router
 from app.api.settings import router as settings_router
+from app.api.voice import router as voice_router
 from app.brain.llm import LLMClient
 from app.agents.research_runner import ResearchRunner
 from app.agents.developer import find_projects
@@ -133,6 +134,7 @@ api_router.include_router(tasks_router)
 api_router.include_router(research_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(settings_router)
+api_router.include_router(voice_router)
 
 
 @app.get("/health")

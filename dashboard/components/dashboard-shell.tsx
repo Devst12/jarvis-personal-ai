@@ -2,14 +2,16 @@
 
 import {
   Activity, BookOpen, CheckCheck, Cpu, FileText, FolderHeart, LayoutDashboard,
-  LogOut, Menu, Newspaper, Settings2, ShieldCheck, X,
+  LogOut, Menu, Mic, Newspaper, Settings2, ShieldCheck, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useState } from "react";
+import { VoiceButton } from "@/components/voice-button";
 
 const navigation = [
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
+  { href: "/voice", label: "Voice", icon: Mic },
   { href: "/news", label: "News", icon: Newspaper },
   { href: "/research", label: "Research", icon: BookOpen },
   { href: "/tasks", label: "Tasks", icon: Activity },
@@ -22,7 +24,7 @@ const navigation = [
 const titles: Record<string, string> = {
   overview: "Overview", news: "News intelligence", research: "Research library",
   tasks: "Scheduled tasks", memory: "Saved memory", approvals: "Approvals",
-  system: "System health", settings: "Settings",
+  system: "System health", settings: "Settings", voice: "Voice",
 };
 
 export function DashboardShell({ children, initialOnline }: { children: ReactNode; initialOnline: boolean }) {
@@ -73,6 +75,7 @@ export function DashboardShell({ children, initialOnline }: { children: ReactNod
         </header>
         <main className="page-content">{children}</main>
         <footer className="footer-note"><CheckCheck size={14} /> JARVIS local workspace <span>•</span> Private by design</footer>
+        <VoiceButton />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, or_, select
 
 from app.agents.news import collect, score_and_summarize
-from app.agents.reporting import build_daily_briefing
+from app.agents.reporting import build_daily_briefing, get_latest_briefing, spoken_script
 from app.db import SessionLocal
 from app.models import Article, Report
 
@@ -157,6 +157,21 @@ def get_briefing(briefing_id: int) -> dict[str, object]:
                 Report.kind == "daily_briefing",
             )
         )
-        if report is None:
-            raise HTTPException(status_code=404, detail="Briefing not found")
-        return _briefing_detail(report)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Briefing not found")
+    return _briefing_detail(report)
+
+
+@router.post("/briefings/spoken")
+def spoken_briefing() -> dict[str, object]:
+    latest = get_latest_briefing()
+    if latest is None:
+        raise HTTPException(status_code=404, detail="No briefing yet")
+    script = spoken_script(str(latest.get("markdown", "")))
+    words = len(script.split())
+    return {
+        "briefing_id": latest["id"],
+        "date": latest.get("date"),
+        "script": script,
+        "estimated_seconds": max(1, round(words / 150 * 60)),
+    }

@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     telegram_allowed_chat_id: str | None = None
     github_token: str | None = None
     github_max_inactive_days: int = Field(default=365, ge=30, le=3650)
+    voice_offline: bool = False
+    voice_stt_model: str = "base"
 
     @model_validator(mode="after")
     def prepare_paths(self) -> "Settings":

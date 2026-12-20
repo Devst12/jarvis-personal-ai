@@ -1,0 +1,4 @@
+# Optional offline speech-to-text for Phase 9.3 (VOICE_OFFLINE=true).
+# Intentionally separate from requirements.txt so the main install stays small.
+# Install with: pip install -r backend/requirements-voice.txt
+faster-whisper>=1.0,<2

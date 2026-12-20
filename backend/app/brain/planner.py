@@ -105,16 +105,24 @@ async def _make_plan(
     raise PlannerError("The model did not return a valid tool plan after one retry.")
 
 
-async def plan_and_execute(
+async def build_plan(
+    conversation_messages: list[dict[str, str]],
+    llm_client: LLMClient,
+    registry: ToolRegistry,
+) -> ToolPlan:
+    available_tools = registry.list_tools(max_level=4)
+    available_names = {item["name"] for item in available_tools}
+    plan_messages = _planner_messages(conversation_messages, registry)
+    return await _make_plan(plan_messages, llm_client, available_names)
+
+
+async def execute_plan(
+    plan: ToolPlan,
     conversation_messages: list[dict[str, str]],
     llm_client: LLMClient,
     registry: ToolRegistry,
     actor: str,
 ) -> PlanExecution:
-    available_tools = registry.list_tools(max_level=4)
-    available_names = {item["name"] for item in available_tools}
-    plan_messages = _planner_messages(conversation_messages, registry)
-    plan = await _make_plan(plan_messages, llm_client, available_names)
     plan_data = plan.model_dump(mode="json")
     if plan.needs_clarification:
         return PlanExecution(
@@ -152,3 +160,13 @@ async def plan_and_execute(
         reply=reply,
         metadata={"plan": plan_data, "tool_results": tool_results},
     )
+
+
+async def plan_and_execute(
+    conversation_messages: list[dict[str, str]],
+    llm_client: LLMClient,
+    registry: ToolRegistry,
+    actor: str,
+) -> PlanExecution:
+    plan = await build_plan(conversation_messages, llm_client, registry)
+    return await execute_plan(plan, conversation_messages, llm_client, registry, actor)

@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -209,6 +210,52 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
             stats={key: int(value) for key, value in stats.items()},
             file_path=relative_path,
         )
+
+
+_LINK_PATTERN = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+
+
+def _spoken_inline(text: str) -> str:
+    text = _LINK_PATTERN.sub(r"\1", text)
+    text = text.replace("**", "").replace("*", "").replace("`", "")
+    return " ".join(text.split())
+
+
+def spoken_script(markdown: str, max_words: int = 220) -> str:
+    parts: list[str] = ["Here is your latest JARVIS briefing."]
+    for raw_line in markdown.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("## "):
+            heading = _spoken_inline(line[3:]).rstrip(".")
+            if heading.lower().startswith("collection stats"):
+                continue
+            parts.append(f"{heading}.")
+            continue
+        if line.startswith("# "):
+            continue
+        if line.startswith("- "):
+            content = _spoken_inline(line[2:]).rstrip(".")
+            lowered = content.lower()
+            if lowered.startswith(
+                ("articles collected", "duplicate articles linked", "items scored")
+            ):
+                continue
+            if content:
+                parts.append(content)
+            continue
+        if line.lower().startswith("generated:"):
+            continue
+        content = _spoken_inline(line).rstrip(".")
+        if content:
+            parts.append(content)
+    script = " ".join(parts)
+    words = script.split()
+    if len(words) > max_words:
+        words = words[:max_words]
+        script = " ".join(words) + " The full briefing is available in the dashboard."
+    return re.sub(r"\s+", " ", script).strip()
 
 
 def get_latest_briefing() -> dict[str, Any] | None:
