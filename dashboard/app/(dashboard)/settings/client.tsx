@@ -2,6 +2,7 @@
 
 import { Save, ShieldCheck, Rss } from "lucide-react";
 import { useState } from "react";
+import { AutostartPanel } from "@/components/autostart-panel";
 import { api, JarvisSettings, jsonBody } from "@/lib/api";
 import { ErrorState, PageHeader, Panel } from "@/components/ui";
 
@@ -54,6 +55,7 @@ export default function SettingsPage({ initialSettings }: { initialSettings: Jar
         <Panel title="RSS feeds" subtitle="Paused feeds are skipped the next time collection runs." action={<Rss size={16} color="#75d6a6" />}>
           <div className="row-list">{settings.feeds.map((feed) => <div className="toggle-row" key={feed.name}><div className="list-row-main"><div className="list-row-title">{feed.name}</div><div className="list-row-detail">{feed.category.replaceAll("_", " ")}</div></div><button className={`toggle ${feed.enabled ? "on" : ""}`} aria-label={`${feed.enabled ? "Pause" : "Enable"} ${feed.name}`} aria-pressed={feed.enabled} onClick={() => void toggleFeed(feed.name, !feed.enabled)} /></div>)}</div>
         </Panel>
+        <AutostartPanel />
       </div>
       <div className="stack">
         <Panel title="Execute allowlist" subtitle="Level 3 tools run automatically only when enabled here." action={<ShieldCheck size={16} color="#83deb3" />}>

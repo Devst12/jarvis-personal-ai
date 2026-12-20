@@ -33,7 +33,7 @@ Set-Location ..
 
 Run `scripts\start.ps1` to start the backend in the current PowerShell window. The API listens only on `127.0.0.1:8000`.
 
-To start JARVIS hidden at each Windows logon, run `scripts\install_autostart.ps1` from PowerShell. Task Scheduler starts the backend with the project virtual environment and retries a failed start three times, one minute apart. Use `scripts\uninstall_autostart.ps1` to remove the logon task; this does not stop a running backend. Logs are written to `data\logs\jarvis.log` and rotated launcher output files.
+To start JARVIS hidden at each Windows logon, run `scripts\install_autostart.ps1` from PowerShell. Task Scheduler starts the backend with the project virtual environment and retries a failed start three times, one minute apart. Use `scripts\uninstall_autostart.ps1` to remove the logon task; this does not stop a running backend. Logs are written to `data\logs\jarvis.log` and rotated launcher output files. The dashboard's **Settings > Autostart** panel shows the current state and turns the logon task on or off (it calls the same scripts).
 
 ## Dashboard
 
