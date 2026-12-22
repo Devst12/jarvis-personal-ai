@@ -7,11 +7,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from apscheduler.events import EVENT_JOB_EXECUTED, JobExecutionEvent
+from apscheduler.jobstores.memory import MemoryJobStore
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import func, select
 
 from app.config import settings
+from app.agents.idle_summaries import IdleSummaryService
 from app.db import SessionLocal, engine
 from app.models import Task
 from app.scheduler.schedules import parse_schedule
@@ -22,11 +24,19 @@ JOB_PREFIX = "task_"
 
 
 class SchedulerEngine:
-    def __init__(self, notification_service: object | None = None) -> None:
+    def __init__(
+        self,
+        notification_service: object | None = None,
+        idle_summary_service: IdleSummaryService | None = None,
+    ) -> None:
         self._notification_service = notification_service
+        self._idle_summary_service = idle_summary_service
         self._scheduler = AsyncIOScheduler(
             timezone=ZoneInfo(settings.timezone),
-            jobstores={"default": SQLAlchemyJobStore(engine=engine)},
+            jobstores={
+                "default": SQLAlchemyJobStore(engine=engine),
+                "memory": MemoryJobStore(),
+            },
             job_defaults={
                 "coalesce": True,
                 "max_instances": 1,
@@ -99,6 +109,8 @@ class SchedulerEngine:
             task.next_run_at = None
             return
         job_id = f"{JOB_PREFIX}{task.id}"
+        idle_job = task.kind == "idle_summaries"
+        jobstore = "memory" if idle_job else "default"
         existing = self._scheduler.get_job(job_id)
         current_time = datetime.now(ZoneInfo(settings.timezone))
         if (
@@ -114,12 +126,13 @@ class SchedulerEngine:
         try:
             trigger = parse_schedule(task.schedule, ZoneInfo(settings.timezone))
             job = self._scheduler.add_job(
-                run_task,
+                self._run_idle_summary_task if idle_job else run_task,
                 trigger=trigger,
-                args=[task.id, task.schedule],
+                args=[task.id] if idle_job else [task.id, task.schedule],
                 id=job_id,
                 name=task.name,
                 replace_existing=True,
+                jobstore=jobstore,
             )
         except ValueError as exc:
             logger.warning("Invalid task schedule: task_id=%d error=%s", task.id, exc)
@@ -131,6 +144,15 @@ class SchedulerEngine:
             else None
         )
         self._save_next_run(task.id, task.next_run_at)
+
+    async def _run_idle_summary_task(self, task_id: int) -> dict[str, Any] | None:
+        service = self._idle_summary_service
+        if service is None or not service.is_eligible():
+            return None
+        return await run_task(
+            task_id,
+            runner_override=service.summarize_one,
+        )
 
     @staticmethod
     def _save_next_run(task_id: int, next_run_at: datetime | None) -> None:
@@ -200,12 +222,27 @@ class SchedulerEngine:
                 catch_up=False,
                 params={},
             ),
+            Task(
+                name="Summarize crawled pages while idle",
+                kind="idle_summaries",
+                schedule="interval: minutes=1",
+                enabled=settings.idle_summaries,
+                catch_up=False,
+                params={},
+            ),
         )
         with SessionLocal() as session:
-            existing_kinds = set(session.scalars(select(Task.kind)).all())
-            session.add_all(
-                task for task in defaults if task.kind not in existing_kinds
-            )
+            existing_tasks = {
+                task.kind: task for task in session.scalars(select(Task)).all()
+            }
+            for task in defaults:
+                stored = existing_tasks.get(task.kind)
+                if stored is None:
+                    session.add(task)
+                elif task.kind == "idle_summaries":
+                    stored.enabled = settings.idle_summaries
+                    stored.schedule = task.schedule
+                    stored.catch_up = False
             session.commit()
 
     def _job_finished(self, event: JobExecutionEvent) -> None:

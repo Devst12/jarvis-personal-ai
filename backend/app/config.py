@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     github_max_inactive_days: int = Field(default=365, ge=30, le=3650)
     voice_offline: bool = False
     voice_stt_model: str = "base"
+    idle_summaries: bool = True
+    idle_summaries_min_free_ram_mb: int = Field(default=1024, ge=256, le=65536)
 
     @model_validator(mode="after")
     def prepare_paths(self) -> "Settings":

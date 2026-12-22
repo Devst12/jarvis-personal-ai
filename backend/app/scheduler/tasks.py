@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import traceback
+import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from types import MappingProxyType
@@ -117,7 +118,11 @@ async def _run_kind(kind: str, params: dict[str, Any]) -> TaskResult:
     return await runner(params)
 
 
-async def run_task(task_id: int, _schedule_spec: str | None = None) -> dict[str, Any]:
+async def run_task(
+    task_id: int,
+    _schedule_spec: str | None = None,
+    runner_override: Callable[[], Awaitable[TaskResult]] | None = None,
+) -> dict[str, Any]:
     """Run a configured task once and persist its full execution record."""
     with SessionLocal() as session:
         task = session.get(Task, task_id)
@@ -133,13 +138,27 @@ async def run_task(task_id: int, _schedule_spec: str | None = None) -> dict[str,
 
     logger.info("task run started: task_id=%d kind=%s", task_id, kind)
     try:
-        execution = await _run_kind(kind, params)
+        execution = (
+            await runner_override()
+            if runner_override is not None
+            else await _run_kind(kind, params)
+        )
         if isinstance(execution, dict):
             summary = str(execution.get("summary") or "Task completed.")
             notifications = execution.get("notifications", [])
         else:
             summary = execution
             notifications = []
+    except asyncio.CancelledError:
+        with SessionLocal() as session:
+            run = session.get(TaskRun, run_id)
+            if run is not None:
+                run.status = "cancelled"
+                run.finished_at = datetime.now(timezone.utc)
+                run.error = "Cancelled because chat activity started."
+                session.commit()
+        logger.info("task run cancelled by chat activity: task_id=%d kind=%s", task_id, kind)
+        raise
     except Exception as exc:
         error = traceback.format_exc()
         with SessionLocal() as session:

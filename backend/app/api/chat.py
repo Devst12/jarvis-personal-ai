@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.brain.chat import build_chat_messages
 from app.brain.fast_answers import answer_fast, is_fast_answer_query
 from app.brain.llm import LLMClient, LLMConfigurationError, LLMProviderError
+from app.agents.idle_summaries import IdleSummaryService
 from app.brain.planner import (
     PlannerError,
     ToolPlan,
@@ -41,6 +42,10 @@ def get_llm_client(request: Request) -> LLMClient:
 
 def get_tool_registry(request: Request) -> ToolRegistry:
     return request.app.state.tool_registry
+
+
+def get_idle_summary_service(request: Request) -> IdleSummaryService | None:
+    return getattr(request.app.state, "idle_summary_service", None)
 
 
 def _system_prompt() -> str:
@@ -140,7 +145,10 @@ async def chat(
     payload: ChatRequest,
     llm_client: LLMClient = Depends(get_llm_client),
     registry: ToolRegistry = Depends(get_tool_registry),
+    idle_summary_service: IdleSummaryService | None = Depends(get_idle_summary_service),
 ) -> dict[str, int | str | bool]:
+    if idle_summary_service is not None:
+        idle_summary_service.note_chat()
     with SessionLocal() as session:
         if payload.conversation_id is None:
             conversation = Conversation()

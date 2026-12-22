@@ -10,6 +10,7 @@ Work phase by phase using the approved JARVIS build guide. When asked to continu
 
 From the project root:
 
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -39,6 +40,10 @@ The background web crawler reads enabled RSS sources from `sources.yaml` every t
 ```
 
 Questions about current news or recent events use a matching crawler page from the last seven days when available. Otherwise JARVIS runs a web search and reads up to three public pages. Regular replies include source links and fetch dates; spoken replies keep citations out of the audio.
+
+## Idle page summaries
+
+When `IDLE_SUMMARIES=true`, JARVIS checks once a minute for an eligible idle window. It summarizes one newest unsummarized crawler page only while Windows reports AC power, both chat and keyboard/mouse input have been idle for at least 10 minutes, and available RAM is at least `IDLE_SUMMARIES_MIN_FREE_RAM_MB` (default 1024). It saves each summary once and no more than 20 per local day. A new chat cancels the active model request. The daily briefing includes saved summaries and source links. Set `IDLE_SUMMARIES=false` in `.env` and restart JARVIS to disable the feature.
 
 ## Start JARVIS
 

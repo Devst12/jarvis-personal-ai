@@ -21,6 +21,7 @@ from app.api.autostart import router as autostart_router
 from app.brain.llm import LLMClient
 from app.agents.research_runner import ResearchRunner
 from app.agents.developer import find_projects
+from app.agents.idle_summaries import IdleSummaryService
 from app.config import settings
 from app.db import engine, init_db
 from app.logging_setup import configure_logging
@@ -58,6 +59,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     apply_persisted_settings()
     _app.state.llm_client = LLMClient()
+    idle_summary_service = IdleSummaryService(_app.state.llm_client)
+    _app.state.idle_summary_service = idle_summary_service
     _app.state.tool_registry = create_default_registry()
     research_runner = ResearchRunner(
         _app.state.llm_client, _app.state.tool_registry
@@ -80,6 +83,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             ),
             llm_client=_app.state.llm_client,
             registry=_app.state.tool_registry,
+            idle_summary_service=idle_summary_service,
         )
 
     async def project_finder(goal: str) -> dict[str, object]:
@@ -102,7 +106,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     _app.state.tool_registry.set_approval_notifier(
         telegram_bot.send_approval_request
     )
-    scheduler = SchedulerEngine(notification_service=telegram_bot)
+    scheduler = SchedulerEngine(
+        notification_service=telegram_bot,
+        idle_summary_service=idle_summary_service,
+    )
     _app.state.scheduler = scheduler
     _app.state.tool_registry.set_scheduler_change_notifier(
         scheduler.apply_monitor_task_change

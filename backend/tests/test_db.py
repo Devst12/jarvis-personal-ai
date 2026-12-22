@@ -66,3 +66,28 @@ def test_init_db_adds_catch_up_to_existing_tasks_table(tmp_path: Path) -> None:
             assert old_task is not None and old_task.catch_up is True
     finally:
         engine.dispose()
+
+
+def test_init_db_adds_summary_columns_to_existing_crawled_pages(
+    tmp_path: Path,
+) -> None:
+    from sqlalchemy import inspect
+
+    engine = create_database_engine(tmp_path / "old-crawl.db")
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "CREATE TABLE crawled_pages ("
+                "id INTEGER PRIMARY KEY, url VARCHAR(2048) NOT NULL UNIQUE, "
+                "title VARCHAR(500) NOT NULL, text TEXT NOT NULL, "
+                "fetched_at DATETIME NOT NULL, source_fingerprint VARCHAR(64) NOT NULL)"
+            )
+
+        init_db(engine)
+
+        columns = {
+            column["name"] for column in inspect(engine).get_columns("crawled_pages")
+        }
+        assert {"summary", "summarized_at"} <= columns
+    finally:
+        engine.dispose()

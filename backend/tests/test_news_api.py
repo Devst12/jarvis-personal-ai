@@ -12,7 +12,7 @@ from app.api import news as news_api
 from app.config import settings
 from app.db import create_database_engine, init_db
 from app.main import app
-from app.models import Article
+from app.models import Article, CrawledPage
 
 
 @pytest.fixture
@@ -139,6 +139,17 @@ def test_briefing_run_saves_report_markdown_and_compact_telegram_text(
                 meta={},
             )
         )
+        session.add(
+            CrawledPage(
+                url="https://crawl.test/idle-story",
+                title="Idle crawler story",
+                text="Full crawled page content.",
+                source_fingerprint="idle-fingerprint",
+                summary="A saved summary from an idle crawl.",
+                summarized_at=now,
+                fetched_at=now,
+            )
+        )
         session.commit()
 
     today = datetime.now(ZoneInfo(settings.timezone)).date()
@@ -161,10 +172,14 @@ def test_briefing_run_saves_report_markdown_and_compact_telegram_text(
         "articles_collected": 3,
         "duplicates_removed": 1,
         "items_scored": 2,
+        "crawled_pages_summarized": 1,
     }
     assert "[AI model release](https://news.test/model)" in body["markdown"]
+    assert "[Idle crawler story](https://crawl.test/idle-story)" in body["markdown"]
+    assert "A saved summary from an idle crawl." in body["markdown"]
     assert len(body["telegram_text"]) <= 3500
     assert "https://news.test/model" in body["telegram_text"]
+    assert "https://crawl.test/idle-story" in body["telegram_text"]
     assert (tmp_path / "data" / "reports" / f"briefing-{today.isoformat()}.md").exists()
     assert listed.status_code == 200 and listed.json()["total"] == 1
     assert detail.status_code == 200

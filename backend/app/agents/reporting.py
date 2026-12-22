@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.config import PROJECT_ROOT, settings
 from app.db import SessionLocal
-from app.models import Article, Monitor, Report
+from app.models import Article, CrawledPage, Monitor, Report
 
 MAX_PER_CATEGORY = 5
 TELEGRAM_MAX_LENGTH = 3500
@@ -59,6 +59,7 @@ def _telegram_text(
     grouped: dict[str, list[Article]],
     zone: ZoneInfo,
     watched_repos: list[dict[str, str]],
+    crawled_pages: list[CrawledPage],
 ) -> str:
     lines = [f"JARVIS Briefing · {target_date.isoformat()}", "", "Top 3 today"]
     lines.extend(_article_line(article, zone) for article in top_articles)
@@ -72,6 +73,13 @@ def _telegram_text(
     )
     if not watched_repos:
         lines.append("- No repositories are being watched.")
+    lines.extend(["", "Crawled page summaries"])
+    lines.extend(
+        f"- [{page.title}]({page.url}): {' '.join((page.summary or '').split())}"
+        for page in crawled_pages
+    )
+    if not crawled_pages:
+        lines.append("- No idle summaries saved today.")
 
     accepted: list[str] = []
     for line in lines:
@@ -119,6 +127,15 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
             }
             for monitor in monitors
         ]
+        crawled_pages = session.scalars(
+            select(CrawledPage)
+            .where(
+                CrawledPage.summarized_at >= start,
+                CrawledPage.summarized_at < end,
+                CrawledPage.summary.is_not(None),
+            )
+            .order_by(CrawledPage.summarized_at.desc(), CrawledPage.id.desc())
+        ).all()
         top_articles = sorted(
             (article for articles in grouped.values() for article in articles),
             key=lambda article: (
@@ -144,6 +161,7 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
                     *fetched_filter, Article.importance.is_not(None)
                 )
             ) or 0,
+            "crawled_pages_summarized": len(crawled_pages),
         }
 
         generated_at = datetime.now(timezone.utc)
@@ -167,6 +185,15 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
         )
         if not watched_repos:
             markdown_lines.append("No repositories are being watched.")
+        markdown_lines.extend(["", "## Crawled page summaries"])
+        if crawled_pages:
+            markdown_lines.extend(
+                f"- [{page.title}]({page.url}) — {' '.join((page.summary or '').split())} "
+                f"(fetched {_as_local(page.fetched_at, zone):%Y-%m-%d %H:%M})"
+                for page in crawled_pages
+            )
+        else:
+            markdown_lines.append("No idle summaries were saved today.")
         markdown_lines.extend(
             [
                 "",
@@ -178,7 +205,12 @@ def build_daily_briefing(target_date: date | None = None) -> BriefingResult:
         )
         markdown = "\n".join(markdown_lines).strip() + "\n"
         telegram = _telegram_text(
-            briefing_date, top_articles, grouped, zone, watched_repos
+            briefing_date,
+            top_articles,
+            grouped,
+            zone,
+            watched_repos,
+            crawled_pages,
         )
         report_path = settings.data_dir / "reports" / f"briefing-{briefing_date.isoformat()}.md"
         report_path.parent.mkdir(parents=True, exist_ok=True)

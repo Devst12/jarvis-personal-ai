@@ -48,6 +48,21 @@ def init_db(target_engine: Engine | None = None) -> None:
                 "ALTER TABLE tasks ADD COLUMN catch_up BOOLEAN NOT NULL DEFAULT 1"
             )
 
+    crawl_columns = {
+        column["name"] for column in inspect(database_engine).get_columns("crawled_pages")
+    }
+    with database_engine.begin() as connection:
+        if "summary" not in crawl_columns:
+            connection.exec_driver_sql("ALTER TABLE crawled_pages ADD COLUMN summary TEXT")
+        if "summarized_at" not in crawl_columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE crawled_pages ADD COLUMN summarized_at DATETIME"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_crawled_pages_summarized_at "
+            "ON crawled_pages (summarized_at)"
+        )
+
     article_columns = {
         column["name"] for column in inspect(database_engine).get_columns("articles")
     }

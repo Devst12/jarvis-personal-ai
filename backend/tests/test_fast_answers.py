@@ -140,3 +140,14 @@ def test_fast_query_classifier_routes_current_search_language() -> None:
     assert fast_answers.is_fast_answer_query("What happened today?")
     assert not fast_answers.is_fast_answer_query("Search my memory for the project decision")
     assert not fast_answers.is_fast_answer_query("Find the latest AI news and save a note")
+
+
+def test_broad_tech_query_skips_weak_local_matches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected_local_search(_query: str, limit: int) -> list[object]:
+        raise AssertionError("Broad tech queries should use live search.")
+
+    monkeypatch.setattr(fast_answers, "search_pages", unexpected_local_search)
+
+    assert fast_answers._local_passages("What is the latest tech news?") == []
