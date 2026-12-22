@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from app.models import CrawledPage
 
 
 @pytest.fixture
-def crawler_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> sessionmaker[Session]:
+def crawler_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[sessionmaker[Session]]:
     engine = create_database_engine(tmp_path / "crawler-test.db")
     init_db(engine)
     factory = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
@@ -47,7 +48,6 @@ def test_crawl_uses_rss_robots_and_page_reader(
 
         return FeedFetchResult(entries=[{"link": "https://example.test/story", "title": "A useful story", "published": "today"}])
 
-    from app.tools import rss
     monkeypatch.setattr(runner, "fetch_feed", fake_feed)
     requests: list[str] = []
     def handler(request: httpx.Request) -> httpx.Response:

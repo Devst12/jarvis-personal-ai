@@ -77,6 +77,21 @@ class MemoryAwareStub:
         return "You prefer Next.js."
 
 
+class FastAnswerStub:
+    def __init__(self) -> None:
+        self.calls: list[list[dict[str, Any]]] = []
+
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        model: str | None = None,
+        temperature: float = 0.3,
+        json_mode: bool = False,
+    ) -> str:
+        self.calls.append(messages)
+        return "Current answer."
+
+
 def test_chat_persists_and_uses_conversation_history(test_database: None) -> None:
     fake_llm = StubLLMClient()
     app.dependency_overrides[get_llm_client] = lambda: fake_llm
@@ -183,7 +198,38 @@ def test_chat_adds_only_matching_memory_to_prompt(test_database: None) -> None:
 
         assert response.status_code == 200
         assert response.json()["reply"] == "You prefer Next.js."
-        assert "Relevant saved memories" in fake_llm.messages[0]["content"]
-        assert "Next.js" in fake_llm.messages[0]["content"]
+        assert fake_llm.messages[0]["content"] == chat_api._system_prompt()
+        assert "Relevant saved memories" in fake_llm.messages[1]["content"]
+        assert "Next.js" in fake_llm.messages[1]["content"]
     finally:
         app.dependency_overrides.pop(get_llm_client, None)
+
+
+def test_fast_news_question_skips_planner_and_uses_one_model_call(
+    test_database: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_llm = FastAnswerStub()
+    app.dependency_overrides[get_llm_client] = lambda: fake_llm
+    monkeypatch.setattr(
+        chat_api,
+        "answer_fast",
+        lambda _question, _messages, _llm, **_kwargs: _fake_fast_answer(),
+    )
+    headers = {"Authorization": f"Bearer {settings.api_token}"}
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/chat",
+                headers=headers,
+                json={"message": "What is the latest AI news?", "source": "telegram"},
+            )
+
+        assert response.status_code == 200
+        assert response.json()["reply"] == "A fast answer."
+        assert fake_llm.calls == []
+    finally:
+        app.dependency_overrides.pop(get_llm_client, None)
+
+
+async def _fake_fast_answer() -> tuple[str, list[object]]:
+    return "A fast answer.", []

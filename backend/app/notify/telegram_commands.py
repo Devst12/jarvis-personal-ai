@@ -57,6 +57,7 @@ class TelegramCommands(TelegramDeveloperCommands, TelegramMonitorCommands, Teleg
         try:
             result = await self._chat_handler(message.text, conversation_id)
             reply = str(result.get("reply") or "JARVIS did not return a reply.")
+            reply = _markdown_links_to_plain_urls(reply)
         except Exception as exc:
             logger.warning("Telegram chat request failed (%s)", type(exc).__name__)
             reply = "I could not complete that request right now."

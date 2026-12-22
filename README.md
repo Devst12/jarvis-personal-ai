@@ -29,6 +29,17 @@ pytest
 Set-Location ..
 ```
 
+## Web crawler
+
+The background web crawler reads enabled RSS sources from `sources.yaml` every three hours. Add a source by adding a unique `name`, its RSS `feed_url`, and `enabled: true`. Run one crawl or search saved pages from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\crawl.py now
+.\.venv\Scripts\python.exe scripts\crawl.py search "solar telescope"
+```
+
+Questions about current news or recent events use a matching crawler page from the last seven days when available. Otherwise JARVIS runs a web search and reads up to three public pages. Regular replies include source links and fetch dates; spoken replies keep citations out of the audio.
+
 ## Start JARVIS
 
 Run `scripts\start.ps1` to start the backend in the current PowerShell window. The API listens only on `127.0.0.1:8000`.

@@ -112,3 +112,13 @@ Local LLM Part 2: `start_hidden.ps1` launches the downloaded Bonsai Q2_0 file wi
 Installed or refreshed the `JARVIS` Scheduled Task for the current user at sign-in with `IgnoreNew` overlap handling. Dashboard startup was left disabled because Part 1 measurements showed tight RAM headroom.
 Verified a cold launcher start with outbound proxy requests directed to an unavailable loopback port and Telegram disabled: llama-server loaded the local file, backend `/health` returned 200, and `POST /api/chat` replied in 63.86 s. This exercised startup without model download access.
 Full backend pytest: 137 passed. The scheduled task is registered; a full Windows restart/sign-in cycle has not been run.
+
+- Part 3 web crawler verified: 21 enabled RSS feeds in `sources.yaml`, scheduled every three hours, with robots checks, per-site spacing, five-page concurrency, restricted-page skips, 30-day retention, and SQLite FTS search.
+- Run one crawl with `.venv\Scripts\python.exe scripts\crawl.py now`; search with `.venv\Scripts\python.exe scripts\crawl.py search "keyword"`. README documents adding sources.
+- Full backend suite: 140 passed. A live run saved 190 pages; its large initial backfill was stopped manually, and a keyword search returned two pages in 0.025 seconds.
+- No dependency added. Remaining initial-feed URLs can be picked up by later scheduled crawls; external sites may deny access or robots permission.
+
+- Fast answers now search crawler pages fetched within seven days first, then fall back to web search and up to three public pages; regular replies include source links and fetch dates.
+- Current-information routing leaves memory and action requests on the existing planner path. Voice fast answers omit Markdown links and keep source metadata in the saved message.
+- Use normal chat with a question such as “What is the latest AI news?”; relevant local crawler pages are preferred automatically.
+- Backend suite: 146 passed. Live fast-answer search and source quality have not been checked end to end; no dependency was added.
