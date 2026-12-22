@@ -39,6 +39,28 @@ class MemoryAddArgs(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=20)
 
 
+class CrawlSearchArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=10, ge=1, le=100)
+
+
+@tool(name="crawl_web_now", description="Run one RSS-first web crawl now without using the LLM.", level=2, schema=EmptyArgs)
+async def crawl_web_now(_args: EmptyArgs) -> dict[str, int]:
+    from app.crawler.runner import crawl
+
+    return await crawl()
+
+
+@tool(name="search_crawled_pages", description="Search saved crawled pages by keyword.", level=1, schema=CrawlSearchArgs)
+def search_crawled_pages(args: CrawlSearchArgs) -> list[dict[str, object]]:
+    from app.crawler.store import search_pages
+
+    return [{"url": page.url, "title": page.title, "text": page.text, "fetched_at": page.fetched_at.isoformat()}
+            for page in search_pages(args.query, args.limit)]
+
+
 @tool(
     name="current_time",
     description="Return the current local date and time.",
@@ -130,6 +152,8 @@ BUILTIN_TOOLS = (
     memory_search,
     memory_add,
     collect_news,
+    crawl_web_now,
+    search_crawled_pages,
     get_briefing,
     add_monitor,
     list_monitors,

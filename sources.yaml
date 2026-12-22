@@ -1,0 +1,64 @@
+sources:
+- name: OpenAI News
+  feed_url: https://openai.com/news/rss.xml
+  enabled: true
+- name: Google AI Blog
+  feed_url: https://blog.google/technology/ai/rss/
+  enabled: true
+- name: MIT Technology Review AI
+  feed_url: https://www.technologyreview.com/topic/artificial-intelligence/feed/
+  enabled: true
+- name: GitHub Blog
+  feed_url: https://github.blog/feed/
+  enabled: true
+- name: Hacker News
+  feed_url: https://hnrss.org/frontpage
+  enabled: true
+- name: Python Insider
+  feed_url: https://blog.python.org/feeds/posts/default?alt=rss
+  enabled: true
+- name: BBC World
+  feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
+  enabled: true
+- name: The Guardian World
+  feed_url: https://www.theguardian.com/world/rss
+  enabled: true
+- name: France 24
+  feed_url: https://www.france24.com/en/rss
+  enabled: true
+- name: BleepingComputer
+  feed_url: https://www.bleepingcomputer.com/feed/
+  enabled: true
+- name: Krebs on Security
+  feed_url: https://krebsonsecurity.com/feed/
+  enabled: true
+- name: The Hacker News
+  feed_url: https://feeds.feedburner.com/TheHackersNews
+  enabled: true
+- name: The Kathmandu Post
+  feed_url: https://kathmandupost.com/rss
+  enabled: true
+- name: Onlinekhabar English
+  feed_url: https://english.onlinekhabar.com/feed
+  enabled: true
+- name: Nepal News English
+  feed_url: https://english.nepalnews.com/feed/
+  enabled: true
+- name: NASA News Releases
+  feed_url: https://www.nasa.gov/news-release/feed/
+  enabled: true
+- name: ScienceDaily Space
+  feed_url: https://www.sciencedaily.com/rss/space_time.xml
+  enabled: true
+- name: Phys.org Space Exploration
+  feed_url: https://phys.org/rss-feed/space-news/space-exploration/
+  enabled: true
+- name: TechCrunch
+  feed_url: https://techcrunch.com/feed/
+  enabled: true
+- name: BBC Business
+  feed_url: https://feeds.bbci.co.uk/news/business/rss.xml
+  enabled: true
+- name: CNBC Business
+  feed_url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+  enabled: true

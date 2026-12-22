@@ -4,7 +4,7 @@ from typing import Any
 from app.models import Message
 
 MAX_HISTORY_MESSAGES = 20
-MAX_PROMPT_TOKENS = 6_000
+MAX_PROMPT_TOKENS = 2_500
 
 
 def approximate_token_count(text: str) -> int:

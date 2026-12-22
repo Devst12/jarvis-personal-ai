@@ -171,6 +171,13 @@ class SchedulerEngine:
                 params={},
             ),
             Task(
+                name="Background web crawl",
+                kind="web_crawl",
+                schedule="interval: hours=3",
+                enabled=True,
+                params={},
+            ),
+            Task(
                 name="Daily briefing",
                 kind="daily_briefing",
                 schedule="cron: 0 7 * * *",

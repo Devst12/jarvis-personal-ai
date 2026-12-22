@@ -42,6 +42,13 @@ async def _run_cleanup(_params: dict[str, Any]) -> str:
     return f"Cleared article bodies for {removed} old articles."
 
 
+async def _run_crawl(_params: dict[str, Any]) -> str:
+    from app.crawler.runner import crawl
+
+    result = await crawl()
+    return f"Checked {result['feeds_checked']} feeds; fetched {result['pages_fetched']} pages; deleted {result['pages_deleted']} old pages."
+
+
 async def _run_monitor(params: dict[str, Any]) -> dict[str, Any]:
     from app.agents.monitor import check_monitor
 
@@ -94,6 +101,7 @@ TASK_RUNNERS = MappingProxyType(
         "daily_briefing": _run_daily_briefing,
         "collect_news": _run_collect_news,
         "cleanup": _run_cleanup,
+        "web_crawl": _run_crawl,
         "monitor": _run_monitor,
         "research": _run_research,
         "developer_discovery": _run_developer_discovery,

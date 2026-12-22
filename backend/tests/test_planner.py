@@ -1,7 +1,7 @@
 ﻿import asyncio
 from typing import Any
 
-from app.brain.planner import plan_and_execute
+from app.brain.planner import plan_and_execute, request_may_need_tools
 from app.tools.registry import ToolRegistry
 
 
@@ -31,6 +31,15 @@ def _conversation() -> list[dict[str, str]]:
         {"role": "system", "content": "Be concise."},
         {"role": "user", "content": "Tell me a simple fact."},
     ]
+
+
+def test_current_information_cues_may_need_tools() -> None:
+    for cue in ("latest", "recent", "today", "news", "current", "search", "price of"):
+        assert request_may_need_tools(f"Tell me the {cue} information")
+
+
+def test_tool_cue_matching_is_case_insensitive_and_collapses_whitespace() -> None:
+    assert request_may_need_tools("SEARCH   for this")
 
 
 def test_invalid_plan_is_retried_once_with_validation_feedback() -> None:

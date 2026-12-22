@@ -107,3 +107,6 @@ def init_db(target_engine: Engine | None = None) -> None:
     from app.memory.store import ensure_fts
 
     ensure_fts(database_engine)
+    from app.crawler.store import ensure_fts as ensure_crawler_fts
+
+    ensure_crawler_fts(database_engine)

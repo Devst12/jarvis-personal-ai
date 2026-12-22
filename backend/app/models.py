@@ -119,6 +119,17 @@ class PageCache(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class CrawledPage(Base):
+    __tablename__ = "crawled_pages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    source_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+
+
 class GitHubCache(Base):
     __tablename__ = "github_cache"
 

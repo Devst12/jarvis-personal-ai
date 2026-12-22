@@ -48,7 +48,7 @@ class LLMClient:
         self,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
-        timeout_seconds: float = 60,
+        timeout_seconds: float = 600,
     ) -> None:
         self._transport = transport
         self._timeout_seconds = timeout_seconds

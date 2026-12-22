@@ -103,3 +103,12 @@ Known gaps: Phase 10 deferred per the guide's rule that Phases 1-9 run stably fo
 Dashboard autostart toggle: Settings shows On/Off and installs/removes the logon task through a new `POST /api/autostart` endpoint (reuses `install_autostart.ps1` / `uninstall_autostart.ps1`).
 
 Autostart integration verified: wired the autostart router into `backend/app/main.py`, rendered `AutostartPanel` on Settings, and added `python-multipart` to `backend/requirements.txt` (FastAPI multipart dependency required by `/api/voice/transcribe`). Full backend suite: 133 passed; dashboard `npm run lint` and `npm run build` pass. Known gap: autostart still needs a real sign-out/sign-in cycle to prove the logon task starts JARVIS; phone layout has not been exercised in a real browser/device.
+
+Local LLM Part 1: installed llama.cpp b13559 and downloaded `Ternary-Bonsai-2-9B-Q2_0.gguf` to `data/models/`; `.env` now targets `bonsai-9b` on localhost. Start with `llama-server -m data/models/Ternary-Bonsai-2-9B-Q2_0.gguf -c 8192 --no-mmproj --reasoning-budget 0 --host 127.0.0.1 --port 8080 -t 8 -np 1 --alias bonsai-9b`.
+Updated planner cues, LLM timeout (600 s), prompt budget (2,500 tokens), system prompt, and added `psutil` to requirements. Benchmarked 4 vs 8 threads: 2.89 vs 2.92 decode tokens/s; first text at 9.59 vs 11.58 s. Kept 8 threads; measured peak server RSS 1.07 GB and 0.73 GB system RAM available after its benchmark.
+JARVIS returned a reply through `POST /api/chat` using the local server in 56.72 s. Backend pytest: 135 passed. `docs/LOCAL_LLM_PLAN.md` was absent, so Part 1 followed the plan supplied in chat; offline startup and sign-in startup remain for Part 2.
+
+Local LLM Part 2: `start_hidden.ps1` launches the downloaded Bonsai Q2_0 file with llama-server hidden at 4 threads, waits for local `/health`, then starts the backend. It reuses existing server/backend processes and writes server stderr to `data/logs/llama.log`.
+Installed or refreshed the `JARVIS` Scheduled Task for the current user at sign-in with `IgnoreNew` overlap handling. Dashboard startup was left disabled because Part 1 measurements showed tight RAM headroom.
+Verified a cold launcher start with outbound proxy requests directed to an unavailable loopback port and Telegram disabled: llama-server loaded the local file, backend `/health` returned 200, and `POST /api/chat` replied in 63.86 s. This exercised startup without model download access.
+Full backend pytest: 137 passed. The scheduled task is registered; a full Windows restart/sign-in cycle has not been run.

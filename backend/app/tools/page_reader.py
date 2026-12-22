@@ -140,11 +140,12 @@ async def fetch_page_text(
     transport: httpx.AsyncBaseTransport | None = None,
     resolver: PageResolver = _resolve_addresses,
     now: datetime | None = None,
+    force_refresh: bool = False,
 ) -> dict[str, object]:
     normalized_url = url.strip()
     if _parse_public_url(normalized_url) is None:
         return {"ok": False, "error": "Only public HTTP or HTTPS page URLs are supported."}
-    cached = get_cached_page(normalized_url, now=now)
+    cached = None if force_refresh else get_cached_page(normalized_url, now=now)
     if cached is not None:
         return {
             "ok": True,

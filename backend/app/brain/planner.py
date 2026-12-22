@@ -40,6 +40,13 @@ class PlannerError(RuntimeError):
 _TOOL_CUES = (
     "time",
     "current date",
+    "latest",
+    "recent",
+    "today",
+    "news",
+    "current",
+    "search",
+    "price of",
     "save a note",
     "save note",
     "write a note",

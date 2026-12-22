@@ -1,4 +1,5 @@
 import pytest
+from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.api import autostart
@@ -73,3 +74,34 @@ def test_autostart_rejects_unknown_action(
         "/api/autostart", headers=_headers(), json={"action": "toggle"}
     )
     assert response.status_code == 422
+
+
+def test_hidden_launcher_starts_local_bonsai_with_four_threads() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    script = (project_root / "scripts" / "start_hidden.ps1").read_text(
+        encoding="utf-8"
+    )
+
+    assert "Ternary-Bonsai-2-9B-Q2_0.gguf" in script
+    assert "--no-mmproj" in script
+    assert "--reasoning-budget', '0'" in script
+    assert "--threads', '4'" in script
+    assert "--alias', 'bonsai-9b'" in script
+    assert "-hf" not in script
+
+
+def test_hidden_launcher_waits_for_local_model_and_avoids_duplicates() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    script = (project_root / "scripts" / "start_hidden.ps1").read_text(
+        encoding="utf-8"
+    )
+    install_script = (project_root / "scripts" / "install_autostart.ps1").read_text(
+        encoding="utf-8"
+    )
+
+    assert "http://127.0.0.1:8080/health" in script
+    assert "llama.log" in script
+    assert "Get-CimInstance Win32_Process" in script
+    assert "uvicorn\\s+app\\.main:app" in script
+    assert "-MultipleInstances IgnoreNew" in install_script
+    assert "New-ScheduledTaskTrigger -AtLogOn" in install_script
