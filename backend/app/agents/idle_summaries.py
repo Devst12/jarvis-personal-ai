@@ -3,13 +3,13 @@ from __future__ import annotations
 import asyncio
 import ctypes
 import logging
-import time
 from datetime import datetime, time as day_time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import psutil
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.brain.llm import LLMClient
 from app.config import settings
@@ -145,7 +145,7 @@ class IdleSummaryService:
         return start, end
 
     @classmethod
-    def _daily_count(cls, session: Any, now: datetime) -> int:
+    def _daily_count(cls, session: Session, now: datetime) -> int:
         start, end = cls._day_bounds(now)
         return int(session.scalar(
             select(func.count(CrawledPage.id)).where(

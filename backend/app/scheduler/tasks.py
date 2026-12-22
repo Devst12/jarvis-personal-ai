@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import traceback
-import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from types import MappingProxyType
